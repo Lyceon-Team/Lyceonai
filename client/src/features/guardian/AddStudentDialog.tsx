@@ -45,13 +45,24 @@ const RATE_LIMIT_COPY =
   "Too many attempts. Please wait 15 minutes before trying again.";
 const DATE_OF_BIRTH_REQUIRED = "GUARDIAN_DATE_OF_BIRTH_REQUIRED";
 
-async function redeem(code: string): Promise<string> {
+async function redeem({
+  code,
+  fromShare,
+}: {
+  code: string;
+  fromShare: boolean;
+}): Promise<string> {
   const res = await csrfFetch("/api/guardian/link/redeem", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     // No terms version: the server resolves the current one at write time (SCL-080).
-    body: JSON.stringify({ code, acceptParentGuardianTerms: true }),
+    // `from` is attribution only (owner brief 2026-11-30): it never decides the link.
+    body: JSON.stringify({
+      code,
+      acceptParentGuardianTerms: true,
+      ...(fromShare ? { from: "student_share" } : {}),
+    }),
   });
   if (!res.ok) {
     throw await parseApiErrorFromResponse(res, "Could not use that code");
@@ -84,10 +95,13 @@ export function AddStudentDialog({
   open,
   onOpenChange,
   initialCode = "",
+  fromShare = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialCode?: string;
+  /** The guardian arrived from a student's share link (`/guardian?code=…&from=share`). */
+  fromShare?: boolean;
 }): JSX.Element {
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -100,6 +114,8 @@ export function AddStudentDialog({
   const [error, setError] = useState<string | null>(null);
 
   const normalised = code.replace(/\s+/g, "").toUpperCase();
+  // Attributed to the share only when the shared code itself is redeemed, not one typed instead.
+  const sharedCodeUsed = fromShare && normalised === initialCode;
 
   const link = useMutation({
     mutationFn: redeem,
@@ -124,7 +140,7 @@ export function AddStudentDialog({
     onSuccess: () => {
       setNeedsDateOfBirth(false);
       setError(null);
-      link.mutate(normalised);
+      link.mutate({ code: normalised, fromShare: sharedCodeUsed });
     },
     onError: (err: unknown) => setError(messageFor(err)),
   });
@@ -150,7 +166,7 @@ export function AddStudentDialog({
       dob.mutate(resolved.iso);
       return;
     }
-    link.mutate(normalised);
+    link.mutate({ code: normalised, fromShare: sharedCodeUsed });
   };
 
   const pending = link.isPending || dob.isPending;

@@ -77,6 +77,12 @@ export const redeemLinkCodeRequestSchema = z.object({
    * the current version from `legal/` at write time.
    */
   acceptParentGuardianTerms: z.literal(true),
+  /**
+   * Owner brief 2026-11-30 ("Show my parent"): present when the guardian came from a student's
+   * share link. ANALYTICS ONLY — it decides nothing about the link (the code does) and only
+   * selects whether `guardian_linked_from_share` is sent after a link is created.
+   */
+  from: z.literal("student_share").optional(),
 });
 
 /**

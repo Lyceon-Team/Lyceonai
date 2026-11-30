@@ -394,11 +394,12 @@ describe("user_signed_up fires once (requireFirstIdentity)", () => {
 describe("registry module", () => {
   // The SCL-213 launch set, plus consent_captured, registered 2026-10-05 for the marketing opt-in
   // (plan Q5; SCL-213 item 3: a deferred event is registered by a registry PR, no new SCL).
-  it("carries exactly the SCL-213 launch set plus consent_captured, the Home QOTD five, the review ask four, the funnel six and the smart landing four", () => {
+  it("carries exactly the SCL-213 launch set plus consent_captured, the Home QOTD five, the review ask four, the funnel six, the smart landing four and the parent share two", () => {
     // The five Home QOTD events: owner brief "Question of the Day on Home" (Karl, 2026-10-08/09).
     // The four review-ask counts: Karl's Step 0 decision 8 on the review ask (2026-10-20).
     // The six server-side funnel events: owner brief "Server-side funnel events" (Karl, 2026-10-21).
     // The four smart landing events (class `experiment`): owner brief "Smart landing" (Karl, 2026-10-26).
+    // The two parent share events (class `cohort`): owner brief "Show my parent" (Karl, 2026-11-30).
     expect(EVENT_REGISTRY.events.map((e) => e.event_name).sort()).toEqual([
       "consent_captured",
       "diagnostic_completed",
@@ -407,6 +408,8 @@ describe("registry module", () => {
       "feedback_submitted",
       "first_answer",
       "first_practice",
+      "guardian_linked_from_share",
+      "invite_parent_shared",
       "landing_assigned",
       "landing_escaped",
       "landing_session_summary",
