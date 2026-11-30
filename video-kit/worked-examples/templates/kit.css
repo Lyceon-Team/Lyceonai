@@ -18,6 +18,10 @@ body { margin: 0; background: {{paper}}; color: {{ink}}; }
 .hand { position: absolute; left: 90px; max-width: 822px; font-family: "Caveat", cursive; font-weight: 700; color: {{ink}}; white-space: nowrap; line-height: 1; }
 .ink { display: inline-block; padding-right: 0.25em; }
 .red { color: {{red}}; }
+/* The answer's circle (answer-reveal.html) never reaches past the right edge of its .hand line, whose
+   right edge is at most the safe area's (left 90 + max-width 822 = 912): its right inset is 0, its left
+   inset -16 lands at x 74, inside x 71. A -6 right inset put it at x 918 whenever the answer filled the
+   line (2026-W49 SATM22M3D2H, layout check, 2026-11-26). */
 .circle { position: absolute; border: 7px solid {{red}}; border-radius: 50%; }
 .end { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 0 {{safeRightInset}}px 260px {{safeLeft}}px; box-sizing: border-box; text-align: center; }
 .end .follow { font-family: "Caveat", cursive; font-weight: 700; font-size: {{outroFollowSize}}px; }
