@@ -80,6 +80,7 @@ FILES=(
   "client/src/components/settings/AccountSection.tsx"
   "client/src/components/settings/BillingSection.tsx"
   "client/src/components/settings/LinkSection.tsx"
+  "client/src/lib/guardian-visibility-copy.ts"
   "client/src/components/settings/AppearanceSection.tsx"
   "client/src/lib/settings-api.ts"
   "client/src/hooks/useProfileQuery.ts"
@@ -1844,7 +1845,7 @@ s = s.replace(a, "        Paid plans add a study calendar, mastery for every dom
 
 plant "UI58-G1" "the guardian sentence goes back to the pre-ruling words (OQ-38)" \
   "$T58 $H58" \
-  "client/src/components/settings/LinkSection.tsx" \
+  "client/src/lib/guardian-visibility-copy.ts" \
   'a = "\"A guardian can see your progress: mastery, test scores, your study plan and your projected score. They never see your answers or your conversations with LISA.\""
 assert s.count(a) == 1
 s = s.replace(a, "\"A guardian can see your mastery and your test scores. They never see your answers or your conversations with LISA.\"", 1)'

@@ -8,7 +8,7 @@
  */
 export const GENERATED_EVENT_REGISTRY: unknown = {
   "schema_version": "1.0.0",
-  "last_updated": "2026-10-21",
+  "last_updated": "2026-11-30",
   "owner_doc": "07A V1.0",
   "events": [
     {
@@ -1746,6 +1746,104 @@ export const GENERATED_EVENT_REGISTRY: unknown = {
         "arm": "not_pii",
         "device_class": "not_pii",
         "questions_answered": "not_pii"
+      },
+      "retention_class": "standard_analytics"
+    },
+    {
+      "event_name": "invite_parent_shared",
+      "schema_tier": "strict",
+      "canonical_event_class": "cohort",
+      "owner": "07A V1.0",
+      "V1_active": true,
+      "schema_version": "1.0.0",
+      "description": "Show my parent (Karl, 2026-11-30): a student used Invite a parent to share their link with a parent, by the share sheet, a copied link or their own email app. How they shared only; never the code, the link, the message or a recipient. Not sent for an under-13 account (emitEvent's exclusion).",
+      "json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_name",
+          "timestamp",
+          "analytics_user_id",
+          "schema_version",
+          "method"
+        ],
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "const": "invite_parent_shared"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "analytics_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema_version": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "share_sheet",
+              "copy",
+              "email"
+            ]
+          }
+        }
+      },
+      "pii_redaction": {
+        "event_name": "not_pii",
+        "timestamp": "not_pii",
+        "analytics_user_id": "opaque_id_only",
+        "schema_version": "not_pii",
+        "method": "not_pii"
+      },
+      "retention_class": "standard_analytics"
+    },
+    {
+      "event_name": "guardian_linked_from_share",
+      "schema_tier": "strict",
+      "canonical_event_class": "cohort",
+      "owner": "07A V1.0",
+      "V1_active": true,
+      "schema_version": "1.0.0",
+      "description": "Show my parent (Karl, 2026-11-30): a guardian who arrived from a student's share link linked to a student through the redeem route. Sent for the guardian, once per link created; the base fields only, never the student, the code or the link id.",
+      "json_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_name",
+          "timestamp",
+          "analytics_user_id",
+          "schema_version"
+        ],
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "const": "guardian_linked_from_share"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "analytics_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema_version": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+          }
+        }
+      },
+      "pii_redaction": {
+        "event_name": "not_pii",
+        "timestamp": "not_pii",
+        "analytics_user_id": "opaque_id_only",
+        "schema_version": "not_pii"
       },
       "retention_class": "standard_analytics"
     }

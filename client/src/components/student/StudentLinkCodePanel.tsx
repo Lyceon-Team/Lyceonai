@@ -19,7 +19,17 @@
  * panel has no empty state to design around.
  */
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  studentLinkCodeQueryKey,
+  useStudentLinkCode,
+} from "@/hooks/useStudentLinkCode";
+import {
+  INVITE_PARENT_INTRO,
+  INVITE_PARENT_ONCE,
+  INVITE_PARENT_TITLE,
+  InviteParentActions,
+} from "@/components/student/InviteParent";
 import { Button, LYC_FOCUS } from "@/components/ui/button";
 import { csrfFetch } from "@/lib/csrf";
 import {
@@ -33,24 +43,13 @@ import {
  * build. Caught exactly that way on 2026-09-01.
  */
 import {
-  studentLinkCodeUrl,
   studentLinkCodeRegenerateUrl,
   studentLinkCodeInviteUrl,
 } from "../../../../packages/shared/src/student-resources";
 import {
   studentLinkCodeViewSchema,
   inviteGuardianRequestSchema,
-  type StudentLinkCodeView,
 } from "../../../../packages/shared/src/student-link-code-schema";
-
-const STUDENT_LINK_CODE_QUERY_KEY = ["student-link-code"] as const;
-/**
- * G-NEW-11: one cache entry per student. Without the id in the key, an entry cached for one
- * student is served to whichever student mounts the panel next in the same tab.
- */
-function studentLinkCodeQueryKey(studentId: string) {
-  return [...STUDENT_LINK_CODE_QUERY_KEY, studentId] as const;
-}
 
 /** Hours remaining, floored, or null when there is no expiry to report. */
 function hoursUntil(expiresAt: string | null, now: Date): number | null {
@@ -59,26 +58,11 @@ function hoursUntil(expiresAt: string | null, now: Date): number | null {
   return ms <= 0 ? 0 : Math.floor(ms / 3_600_000);
 }
 
-async function readCode(studentId: string): Promise<StudentLinkCodeView> {
-  const res = await csrfFetch(studentLinkCodeUrl(studentId), {
-    credentials: "include",
-  });
-  if (!res.ok)
-    throw await parseApiErrorFromResponse(res, "Could not load your link code");
-  const payload = (await res.json()) as { data?: unknown };
-  // Parsed, not cast: a renamed field fails here with a named path rather than rendering
-  // `undefined` into the one string the student is about to read out loud.
-  return studentLinkCodeViewSchema.parse(payload?.data);
-}
-
 export function StudentLinkCodePanel({ studentId }: { studentId: string }) {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: studentLinkCodeQueryKey(studentId),
-    queryFn: () => readCode(studentId),
-  });
+  const { data, isLoading, error } = useStudentLinkCode(studentId);
 
   const regenerate = useMutation({
     mutationFn: async () => {
@@ -208,6 +192,21 @@ export function StudentLinkCodePanel({ studentId }: { studentId: string }) {
             >
               {regenerate.isPending ? "Regenerating..." : "Get a new code"}
             </Button>
+          </div>
+
+          {/* Owner brief 2026-11-30 ("Show my parent"): the same code as a link to /parent,
+              shared from the student's own device. The consequence line above covers it. */}
+          <div
+            className="flex flex-col gap-2 border-t border-lyc-rule pt-4"
+            data-testid="student-invite-parent"
+          >
+            <span className="text-[17px] font-semibold text-lyc-ink">
+              {INVITE_PARENT_TITLE}
+            </span>
+            <p className="m-0 text-lyc-meta-lg text-lyc-muted">
+              {INVITE_PARENT_INTRO} {INVITE_PARENT_ONCE}
+            </p>
+            <InviteParentActions studentId={studentId} code={data.code} />
           </div>
 
           <form
