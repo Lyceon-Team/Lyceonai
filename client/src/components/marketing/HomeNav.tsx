@@ -35,11 +35,14 @@ export function HomeNav({
   homeHref,
   sectionLinks = HOME_SECTION_LINKS,
   signUp = { href: SIGN_UP_HREF, label: "Get started" },
+  signInHref = SIGN_IN_HREF,
 }: {
   isAuthenticated: boolean;
   homeHref: string;
   sectionLinks?: readonly NavLink[];
   signUp?: NavLink;
+  /** /parent passes a sign-in that keeps a shared link code (owner brief 2026-11-30). */
+  signInHref?: string;
 }): JSX.Element {
   return (
     <header className="border-b border-[var(--home-rule)] bg-background">
@@ -79,7 +82,7 @@ export function HomeNav({
           ) : (
             <>
               <Link
-                href={SIGN_IN_HREF}
+                href={signInHref}
                 className={`${TAP} rounded-[10px] border-[1.5px] border-foreground px-4 font-semibold hover:bg-card`}
               >
                 Sign in

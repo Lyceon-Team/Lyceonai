@@ -49,6 +49,8 @@ import {
   studentLinkCodeRegenerationRateLimit,
 } from "../middleware/guardian-link-rate-limit";
 import { inviteGuardianRequestSchema } from "../../packages/shared/src/student-link-code-schema";
+import { parentShareRecordedRequestSchema } from "../../packages/shared/src/parent-share";
+import { emitInviteParentShared } from "../lib/analytics/parent-share-events";
 import { sendGuardianLinkInviteEmail } from "../lib/notifications/direct-sends";
 import { dispatchQueuedMessages } from "../lib/notifications/dispatch";
 import { notificationEventId } from "../lib/notifications/event-id";
@@ -158,31 +160,29 @@ const router = Router({ mergeParams: true });
  */
 // Keys typed against the shared Doc 01 §26.1 enum (SCL-185): the key is also the denial's
 // `details.feature`, so a table entry naming a non-existent feature fails to compile.
-export const requiresEntitlement: Record<string, EntitlementFeatureKey | null> = {
-  [STUDENT_RESOURCE_PATHS.masteryDomains]: "mastery_detail",
-  [STUDENT_RESOURCE_PATHS.masterySkills]: "mastery_detail",
-  [STUDENT_RESOURCE_PATHS.kpiSections]: null,
-  [STUDENT_RESOURCE_PATHS.kpiDomains]: null,
-  [STUDENT_RESOURCE_PATHS.kpiOverall]: null,
-  // SCL-235: sections is open, with the live/diagnostic choice made inside the handler by
-  // `subjectCanAccess(LIVE_PROJECTION_FEATURE_KEY, ...)`; snapshots are Premium-only.
-  [STUDENT_RESOURCE_PATHS.projectionsSections]: null,
-  [STUDENT_RESOURCE_PATHS.projectionsSnapshots]: LIVE_PROJECTION_FEATURE_KEY,
-  // Doc 05F §16: the calendar is premium for the SUBJECT. A guardian reading it is gated on
-  // that student's entitlement, which is the same term `guardian_view_decision` uses — so a
-  // lapsed student and their guardian lose the view together, and nothing is deleted.
-  [STUDENT_RESOURCE_PATHS.calendar]: "calendar_access",
-  // G1 (Doc 04C §2.6 condition 2): exam results need the SUBJECT's full-length feature,
-  // not merely any entitlement — `guardian_view_decision` answers the latter, this the
-  // former. The key is the one the student's own /api/tests surface already gates on.
-  [STUDENT_EXAM_PATHS.tests]: EXAM_FEATURE_KEY,
-  [STUDENT_EXAM_PATHS.testReport]: EXAM_FEATURE_KEY,
-};
+export const requiresEntitlement: Record<string, EntitlementFeatureKey | null> =
+  {
+    [STUDENT_RESOURCE_PATHS.masteryDomains]: "mastery_detail",
+    [STUDENT_RESOURCE_PATHS.masterySkills]: "mastery_detail",
+    [STUDENT_RESOURCE_PATHS.kpiSections]: null,
+    [STUDENT_RESOURCE_PATHS.kpiDomains]: null,
+    [STUDENT_RESOURCE_PATHS.kpiOverall]: null,
+    // SCL-235: sections is open, with the live/diagnostic choice made inside the handler by
+    // `subjectCanAccess(LIVE_PROJECTION_FEATURE_KEY, ...)`; snapshots are Premium-only.
+    [STUDENT_RESOURCE_PATHS.projectionsSections]: null,
+    [STUDENT_RESOURCE_PATHS.projectionsSnapshots]: LIVE_PROJECTION_FEATURE_KEY,
+    // Doc 05F §16: the calendar is premium for the SUBJECT. A guardian reading it is gated on
+    // that student's entitlement, which is the same term `guardian_view_decision` uses — so a
+    // lapsed student and their guardian lose the view together, and nothing is deleted.
+    [STUDENT_RESOURCE_PATHS.calendar]: "calendar_access",
+    // G1 (Doc 04C §2.6 condition 2): exam results need the SUBJECT's full-length feature,
+    // not merely any entitlement — `guardian_view_decision` answers the latter, this the
+    // former. The key is the one the student's own /api/tests surface already gates on.
+    [STUDENT_EXAM_PATHS.tests]: EXAM_FEATURE_KEY,
+    [STUDENT_EXAM_PATHS.testReport]: EXAM_FEATURE_KEY,
+  };
 /** `req.subject` is set by the resolver; reaching a handler without it is a wiring bug. */
-function requireSubject(
-  req: Request,
-  res: Response,
-): Subject | null {
+function requireSubject(req: Request, res: Response): Subject | null {
   if (!req.subject) {
     logger.error(
       "STUDENT_RESOURCES",
@@ -1124,6 +1124,50 @@ router.post(
       data: { accepted: true, expiresAt },
       requestId,
     });
+  },
+);
+
+/**
+ * POST /api/students/:studentId/link-code/shared — the student shared their /parent link.
+ *
+ * @spec [owner brief "Build: 'Show my parent' share link (student → parent)" (Karl, 2026-11-30)
+ *       §1, §4; SCL-080 (the share is the student's own act with their own code)]
+ *   | @implemented [2026-11-30]
+ *
+ * plain English: the share happens on the student's device (share sheet, clipboard or their own
+ * mail app); nothing is sent from Lyceon. This route only records `invite_parent_shared` with
+ * how they shared. Self only: a guardian reading the student gets the same 404 as anyone else.
+ * Expected outcome: 204 whether or not analytics accepted the event, so the client never learns
+ * anything from the answer; an unlinked under-13 student meets the G2-04 link gate first. No code, link
+ * or recipient is accepted, read or logged.
+ */
+router.post(
+  `/:studentId${STUDENT_LINK_PATHS.linkCodeShared}`,
+  resolveSubject,
+  // Under-13 rules unchanged (brief §3): this is a learning-account analytics write, not part of
+  // the approved under-13 allowed set, so it carries the live link gate like any other. An
+  // unlinked under-13 student still shares (the share is on their device); only the count is
+  // refused, and emitEvent would exclude them anyway.
+  requireGuardianLinkForUnder13,
+  async (req: Request, res: Response) => {
+    const requestId = req.requestId;
+    const subject = requireSubject(req, res);
+    if (!subject) return;
+    if (subject.via !== "self") return sendNotFound(res, requestId);
+
+    const parsed = parentShareRecordedRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: { message: "Invalid input", code: "SHARE_METHOD_INVALID" },
+        requestId,
+      });
+    }
+    await emitInviteParentShared(
+      subject.studentId,
+      parsed.data.method,
+      requestId,
+    );
+    return res.status(204).end();
   },
 );
 

@@ -101,6 +101,12 @@ export const STUDENT_LINK_PATHS = {
    * link to the redeem page; nothing about redeeming changes. A direct send, not an event.
    */
   linkCodeInvite: "/link-code/invite",
+  /**
+   * Owner brief 2026-11-30 ("Show my parent"): the student shared their /parent link. Records
+   * the `invite_parent_shared` analytics event and nothing else; the share itself happens on the
+   * student's own device (share sheet, clipboard or mail app).
+   */
+  linkCodeShared: "/link-code/shared",
 } as const;
 
 /** One active guardian link as the student sees it. Display name and dates only. */
@@ -134,6 +140,11 @@ export function studentLinksUrl(studentId: string): string {
 /** Full client-side path for inviting a guardian by email, e.g. `/api/students/<id>/link-code/invite`. */
 export function studentLinkCodeInviteUrl(studentId: string): string {
   return `${STUDENT_RESOURCE_MOUNT}/${encodeURIComponent(studentId)}/link-code/invite`;
+}
+
+/** Full client-side path for recording a share, e.g. `/api/students/<id>/link-code/shared`. */
+export function studentLinkCodeSharedUrl(studentId: string): string {
+  return `${STUDENT_RESOURCE_MOUNT}/${encodeURIComponent(studentId)}/link-code/shared`;
 }
 
 /** Full client-side path for the student's own code, e.g. `/api/students/<id>/link-code`. */
