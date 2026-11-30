@@ -58,8 +58,8 @@ describe("ci/event-schema-registry-parity", () => {
     // SCL-213's seven, plus consent_captured (registered 2026-10-05 for the marketing opt-in, Q5),
     // plus the five Home QOTD events (owner brief 2026-10-08/09), plus the four review-ask counts
     // (Karl, 2026-10-20), plus the six server-side funnel events (Karl, 2026-10-21), plus the four
-    // smart landing events (Karl, 2026-10-26).
-    expect(report.tier_distribution).toEqual({ strict: 28, loose: 0 });
+    // smart landing events (Karl, 2026-10-26), plus the two parent share events (Karl, 2026-11-30).
+    expect(report.tier_distribution).toEqual({ strict: 30, loose: 0 });
   });
 
   it("(a) fails an unregistered event name", () => {
