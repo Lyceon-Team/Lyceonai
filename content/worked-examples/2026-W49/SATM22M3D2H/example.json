@@ -29,7 +29,7 @@
   ],
   "answer": {
     "letter": "A",
-    "notepad": "A) −3 ≤ t < 7/3",
+    "notepad": "Answer: A) −3 ≤ t < 7/3",
     "voice": "That's A. Quick check: t equal to negative three gives eleven, which is allowed. Seven thirds gives negative five, which isn't."
   },
   "trap": {
