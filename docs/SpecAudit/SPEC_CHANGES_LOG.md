@@ -80,28 +80,26 @@ authorised: authorisation is not application.
 Do not invent a sixth value; if none of these five fits, say so and ask the
 owner rather than coining one.
 
-## SCL NUMBER ALLOCATION — HARD OVERRIDE
+## SCL NUMBER ALLOCATION — `pnpm scl:new`
 
-Never take an SCL number from a prompt, plan, brief, or any instruction —
-including one that states a specific number. Instructions are stale by
-construction; the register is not.
+Owner ruling, Karl, 2026-11-25. This replaces the hand-run allocation procedure that stood here.
 
-Before allocating, determine the true maximum across ALL remote branches,
-not the current one:
+New entries are NOT appended to this file. Each new entry is its own file,
+`docs/SpecAudit/scl/SCL-NNN-<slug>.md`, written by:
 
-  git fetch --all --prune
-  git branch -r --format='%(refname:short)' | while read b; do
-    git grep -hoE 'SCL-[0-9]{3}' "$b" -- docs/SpecAudit/SPEC_CHANGES_LOG.md 2>/dev/null
-  done | sort -u | tail -1
+  pnpm scl:new --slug <short-name> --branch <integration branch> --title "<what changes>"
 
-Then check every OPEN PR for entries not yet on any branch. A number claimed
-in an unmerged PR is claimed.
+It runs `git fetch --all --prune`, takes the highest SCL number on EVERY remote branch (that
+includes the head branch of every open pull request) in this file and in `scl/`, and writes
+the next number into a new file with the heading and the integration branch the change belongs
+to. Never take an SCL number from a prompt, plan or brief; take it from the tool.
 
-Allocate max + 1. Drafting several in one session allocates sequentially and
-states each.
-
-On collision, the LATER allocation renumbers, measured by the entry's own
-date. Never renumber another workstream's branch — report it to the owner.
+Why: every entry appended to the end of this one file, so any two branches that each added an
+entry conflicted in git, every time. Separate files never conflict. Two branches that still pick
+the same number get two differently named files: no conflict, and CI FLAGS it
+(`scripts/ci/scl-duplicate-check.mjs`, a warning, not a failed build). The LATER allocation, by
+the entry's own date, renumbers (`pnpm scl:new` again, rename the file). Never renumber another
+workstream's branch — report it to the owner.
 
 This rule overrides any instruction to the contrary.
 
@@ -131,6 +129,10 @@ This rule overrides any instruction to the contrary.
 ---
 
 ## Entries
+
+CLOSED TO NEW ENTRIES, 2026-11-25 (owner ruling): entries up to SCL-289 are below; every later
+entry is a file in `docs/SpecAudit/scl/` (see SCL NUMBER ALLOCATION above). Both together are the
+register.
 
 SCL-080 | 2026-09-01 | Doc 01 V8 §36.1's two email-addressed initiation paths and §36.2's email-scoped abuse controls are replaced by a student-issued link code with no acceptance step | PROPOSED
 Change: linking stops being an invitation that a second party accepts and becomes a credential the student holds and shares. The student's account carries a short code; a guardian enters it; the link is `active` on that request. There is no pending state, no acceptance screen, and no email in the mechanism. §36.1 specifies the opposite in both of its paths, and §36.2's two abuse controls are written against an email address that this flow never collects, so both sections change.
@@ -5678,6 +5680,16 @@ Owner action: apply `supabase/migrations/20261204000000_signup_channel_youtube_x
 Build artifact: `packages/shared/src/signup-attribution.ts` (SIGNUP_CHANNELS, the source map); `supabase/migrations/20261204000000_signup_channel_youtube_x.sql` (`profiles_signup_channel_check` replaced, nothing else); `scripts/ci/genesis-schema.expected.sql`; tests `tests/ci/signup-attribution.unit.test.ts` A1, A7 and `tests/ci/signup-attribution.pg.ci.test.ts` R7; plants SA12-SA15 in `scripts/ci/signup-attribution.mutations.sh`.
 Id: `SCL-278` derived at the moment of use, 2026-11-14, after `git fetch --all --prune`, by `git grep -hoE 'SCL-[0-9]{3}' <ref> -- docs/SpecAudit/SPEC_CHANGES_LOG.md` across every remote ref: the highest allocated anywhere is `SCL-277` (`seo`). Every open PR's head is one of those remote branches (#1488, #1487, #1482, #1477, #1452, #1438 and two dependabot PRs), so no unmerged claim is missed. One entry allocated.
 
+SCL-281 | 2026-11-21 | Amends SCL-263 (the email send gate): a service-role function `email_gate_pause_profiles(profile_ids, reason, dry_run DEFAULT true)` pauses a named list of students silently, with a dry run that lists who would change | OPEN
+Status: OPEN. Asked for by Karl, 2026-11-11 (post-ALPHA brief, item 4), for the December cohort drop: "emails only paused, silently"; the account, progress and any free Pro stay.
+WAS (SCL-263): a student reaches `paused` only through the gate's own rules (`email_gate_compute`), the launch backfill, or never; every move to paused by the rules sends the student pause note (13+) and, once the student is 7 days idle, the parent pause email.
+IS: `public.email_gate_pause_profiles(p_profile_ids uuid[], p_reason text, p_dry_run boolean DEFAULT true, p_now timestamptz DEFAULT now()) RETURNS jsonb`, service_role only. The default is a dry run: it writes nothing and returns `to_pause`, `already_paused`, `not_student`, `no_profile` and `guardian_digest_pauses`. With `p_dry_run => false` each listed student not already paused moves to paused (`reason` as given, `pause_episode + 1`, `state_since = p_now`) with one `email_gate_transitions` row (actor `bulk_pause`, a new value of the actor CHECK) and the Resend mirror queued through `email_gate_enqueue_mirror`. Silent: no student pause note is emitted, and the parent's digest pause for that student is opened with no event, under the same filters `email_gate_guardian_refresh` uses, so the nightly pass never sends the parent pause email. Reason: 3-64 characters of a-z, 0-9 and `_`, starting with a letter (e.g. `cohort_drop_2026_11_16`); at most 1000 ids per call.
+Preserves: wake-up (any activity or Keep me posted after `state_since` makes the student active; the parent digest pause closes on student activity, a guardian sign-in or the link ending, as before); idempotency (a second run is `already_paused` and writes nothing); the mirror never queues an under-13 and its worker only PATCHes an existing Resend contact (a 404 is nothing to do), so no contact is created; no account, progress, entitlement or Stripe row is touched; guardians are not paused directly (their state is computed from their students; reported as `not_student`).
+Disclosure: none (no public surface).
+Owner action: apply `supabase/migrations/20261205000000_email_gate_pause_profiles.sql`; run the dry run with the cohort list, check the result, then the real run (runbook `docs/runbooks/email-send-gate.md`, "Silent bulk pause"). The pause has effect only while `email_gate_enabled` is true (unverified from here).
+Build artifact: `supabase/migrations/20261205000000_email_gate_pause_profiles.sql`; `scripts/ci/genesis-schema.expected.sql`; tests BP1-BP6 and A1 in `tests/ci/email-gate.pg.ci.test.ts`; plants G76-G87 in `scripts/ci/email-gate.mutations.sh`; `docs/runbooks/email-send-gate.md`.
+Id: `SCL-281` derived at the moment of use, 2026-11-21, after `git fetch --all --prune`, by `git grep -hoE 'SCL-[0-9]{3}' <ref> -- docs/SpecAudit/SPEC_CHANGES_LOG.md` across every remote ref: the highest allocated anywhere is `SCL-280` (`claude/parent-seat-invite`, #1498). Every open PR's head is one of those remote branches (#1498, #1452, #1438 and two dependabot PRs), so no unmerged claim is missed. One entry allocated.
+
 SCL-282 | 2026-11-21 | Amends SCL-080 and Doc 01 §36.1: a guardian may start the link. The guardian invites their teen (by email, or by a link the guardian copies), and the teen claims it at /join; claiming creates the link with `initiated_by = 'guardian'`. The student-issued link code stays as the second way | OPEN
 Status: OPEN. Ruled by Karl, 2026-11-21, after counsel's review: "Guardian-initiated linking is approved. The guardian invites, the teen claims at `/join`, and the link is created with `initiated_by='guardian'` and `via='guardian_invite'`." Also ruled the same day: invite by email or copied link (2); a teen under 13 may claim through `/join` (4); an invite expires after 14 days, at most 3 open per guardian, 10 links a day per guardian and 3 emails a day per (guardian, address) with rollback, the anonymous lookup IP-limited (5); `/join` shows the guardian's first name before the teen signs in (6); the consent line on `/join` follows Privacy Policy v6 §5.1 (7).
 WAS (SCL-080): "linking stops being an invitation that a second party accepts and becomes a credential the student holds and shares … There is no pending state, no acceptance screen, and no email in the mechanism." Consent: "sharing the code IS the consent."
@@ -5735,3 +5747,24 @@ Disclosure: Parent / Guardian Terms v4 §9.5, Billing Terms v5 §2.1, Subscripti
 Owner action: approve the three legal lines; apply `20261210000000_guardian_invite_card_first.sql` (after `20261207000000`). Fold the IS text into Doc 01 §36 and §20.
 Build artifact: `supabase/migrations/20261210000000_guardian_invite_card_first.sql`; `server/routes/guardian-invite-routes.ts`; `server/lib/guardian-invites.ts`; `packages/shared/src/guardian-invite-schema.ts`; `client/src/features/guardian/GuardianInviteCard.tsx`, `GuardianInviteCardForm.tsx`; `legal/parent-guardian-terms/v4/`, `legal/billing-terms/v5/`, `legal/subscription-auto-renewal-notice/v4/`; tests `tests/ci/guardian-invites.pg.ci.test.ts` CF1-CF5; plants I19-I25 in `scripts/ci/guardian-invites.mutations.sh`, and I1-I5, I8, I9 re-pointed to the new migration.
 Id: `SCL-287` derived at the moment of use, 2026-11-22, after `git fetch --all --prune`, by `git grep -hoE 'SCL-[0-9]{3}' <ref> -- docs/SpecAudit/SPEC_CHANGES_LOG.md` across every remote ref: the highest allocated anywhere is `SCL-286`. Every open PR's head (#1500, #1452, #1427, #1363) is a remote branch, so no unmerged claim is missed.
+
+SCL-288 | 2026-11-24 | Worked examples: the merge gate dropped. A scheduled Claude task writes next week's examples and pushes them straight to `social` with the trailer `Authored-By: worked-examples-task`; that commit approves them. The weekly job runs every pull-request check and writes the approved row before rendering | OPEN
+Status: OPEN. Ruled by Karl, 2026-11-24 ("Worked examples: drop the merge gate"): "a scheduled Claude task writes next week's examples Thursday 8:07 a.m. CT and pushes them straight to `social`, with the trailer `Authored-By: worked-examples-task`. The 16:15 UTC weekly job renders them the same day. Karl's merge is no longer the approval. He reviews when he posts from Slack."
+WAS: an example was approved only when the commit that last changed its folder on `social` was the merge of a pull request Karl merged (owner brief 2026-10-27; Doc 10B principle 4 and §8, "Karl's approval is a merge of the batch pull request"). `worked-example-checks.yml` ran the content rules on that pull request, and Karl applied the rows from `seed-sql.ts` by hand.
+IS: (1) `approvalForCommit` (scripts/worked-examples/approval.ts) approves an example whose folder commit carries the git trailer `Authored-By: worked-examples-task` (read by git, so a real trailer, not a phrase in the body), recorded as by "worked-examples-task" with that commit's sha and date; else Karl's merge from GitHub's record, as before; else refused. (2) The weekly job's `build`, for each due example and before anything else, runs `check-content.ts` over the `social` checkout (what `worked-example-checks.yml` runs) and refuses the example on any problem with its folder, its day, its month's plan, or an unreadable tree. (3) It then upserts the example's approved row (the values `seed-sql.ts` prints; `approved_by` "worked-examples-task" or "Karl") through the service role, before voicing or rendering; the table's trigger (20261118000000) refuses an approved row whose question is in a full-length form or a QOTD today or later, and a refused row refuses the example. From then on the QOTD scheduler and the full-length guard skip the question.
+Preserves: the anti-leak rule both ways (an approved question never enters a full-length form or a later QOTD; the database enforces it); Hard-only, the hook and script rules, one example a day; Karl's merge as an approval; Karl's hand on every post (he posts from Slack; nothing is published by the job).
+Conflict, for Karl: Doc 10B (locked) principle 4 says "Karl's approval is a merge of the batch pull request. Nothing reaches the public without it," and §8 puts the short videos in that batch. This ruling replaces the merge for worked examples; "nothing reaches the public without" Karl still holds, because he posts each video by hand. The spec is not edited here. Karl, 2026-11-24, on #1533: "my ruling stands. Keep SCL-288 as the record; I'll fold it into Doc 10B later. No spec edit in this PR." Open until it is folded into Doc 10B §2 and §8.
+Owner rulings (Karl, 2026-11-24, on #1533): (a) the trailer is a claim any pusher to `social` can write; accepted, since only people with write access can push there, and branch protection would also block the scheduled task's push, so none for now. (b) Production: the CMO session confirmed from the catalog that `public.worked_examples` exists with the `worked_examples_leak_guard` trigger and that `service_role` has INSERT; `20261118000000` is not in `schema_migrations` (applied by hand), but its objects are live. (c) The scheduled task already exists ("Worked examples: weekly produce", Thursday 8:07 a.m. CT, committing to `social` with the trailer); it is not part of this change.
+Owner action: fold this entry into Doc 10B §2 and §8.
+Build artifact: `scripts/worked-examples/approval.ts` (`approvalFromTrailer`, `approvalForCommit`); `scripts/worked-examples/github.ts` (`folderCommitRecord`); `scripts/worked-examples/weekly-admit.ts`; `scripts/worked-examples/weekly.ts` (`build`, `approvalFor`); `scripts/worked-examples/seed-sql.ts` (`seedRowValues`); `packages/shared/src/worked-example-schema.ts` (`workedExampleApprovalSchema`); `docs/runbooks/worked-examples.md`; tests `tests/ci/weekly-pipeline.test.ts` AP1-AP4, AD0-AD5, `tests/ci/worked-examples-admit.pg.ci.test.ts` DB1-DB2; plants T74-T77 in `scripts/ci/worked-examples.mutations.sh`.
+Id: `SCL-288` derived at the moment of use, 2026-11-24, after `git fetch --all --prune`, by `git grep -hoE 'SCL-[0-9]{3}' <ref> -- docs/SpecAudit/SPEC_CHANGES_LOG.md` across every remote ref: the highest allocated anywhere is `SCL-287`. Every open PR's head is a remote branch, so no unmerged claim is missed.
+
+SCL-289 | 2026-11-24 | Implements Doc 01 §21/§22.1/§23's past_due grace with owner rulings: a failed renewal sets a fixed 7-day deadline that `entitlement_active` honours, members with no card are warned before the first charge, and the subscription is cancelled when the deadline passes unpaid | OPEN
+Status: OPEN. Owner brief "Founding lapse flow" (Karl, 2026-11-24) and its rulings 1-8: send a pre-lapse email cadence; a failed payment gets 3 tries, then the subscription is cancelled; clear the deadline on `subscription.updated` → active and on `invoice.payment_succeeded`; a past_due row with no deadline keeps Pro until the job sets it; reminders to every subscription with no default payment method and a next invoice over $0; `amount` from Stripe's upcoming-invoice preview; `access_ended` only on a payment-caused cancel; skip under-13 payers; skip subscriptions set to cancel at period end.
+WAS: `entitlement_active` counted `past_due` with no deadline; `grace_period_ends_at` had no writer; `invoice.payment_failed` and `invoice.payment_succeeded` were ignored (event-surface.ts); no email before a first charge or after a failed one.
+IS: (1) `entitlement_active` = `status IN ('active','trialing') OR (status = 'past_due' AND (grace_period_ends_at IS NULL OR grace_period_ends_at > now()))` (migration `20261211000000_billing_lapse.sql`); every reader calls it. (2) `invoice.payment_failed` sets `grace_period_ends_at = now + 7 days` only when NULL and, for attempts 1-3, emits `lyceon.billing_payment_failed` {attempt, grace_ends_on, amount, currency, add_card_url, invoice_url}. (3) `invoice.payment_succeeded`, and a subscription written as `active` or `trialing`, clear it. (4) A daily job (`GET /api/internal/billing-lapse`, `30 20 * * *`) emits `lyceon.billing_card_needed` {days_left, invoice_date, amount, currency, add_card_url} in the 14/7/2-day bands, gives undated past_due rows their deadline (earliest unpaid invoice + 7 days), and cancels in Stripe every subscription whose deadline has passed unpaid. (5) `lyceon.billing_access_ended` {ended_on, reason: "payment_failed"} on that cancel or on Stripe's own cancel with `cancellation_details.reason = payment_failed`, never on a self-cancel. (6) `billing_lapse_notices` makes every email once per subscription and milestone. Subscription status still has one writer (`customer.subscription.updated`, §4.5): the invoice events write only the deadline.
+Preserves: account, progress and free-tier access after a cancel; payment ≠ permissions (the deadline is server-side only); under-13 rules (no event, no contact); billing emails are always category (never held by the send gate); the self-cancel confirmation (SCL-271) unchanged.
+Disclosure: none new (Billing Terms and the Auto-Renewal Notice already describe failed payments and cancellation); Karl to confirm.
+Owner action: see the PR's "Owner actions, in order" and `docs/runbooks/billing-lapse.md`.
+Build artifact: `supabase/migrations/20261211000000_billing_lapse.sql`; `server/lib/stripe/billing-lapse.ts`; `packages/shared/src/billing-lapse-schema.ts`; `server/lib/lifecycle-email.ts` (`sendBillingEvent`); `server/lib/stripe/webhook-handler.ts`, `event-surface.ts`, `entitlement-paths.ts`; `server/routes/internal-cron-routes.ts`; `vercel.json`; `contracts/auth-entitlement-sp25.contract.md`; `scripts/ci/genesis-schema.expected.sql`; tests `tests/ci/billing-lapse.pg.ci.test.ts` and the re-pointed `entitlement.status-parity`, `stripe-surface-boundary`, `stripe-webhook`, `stripe-webhook-disposition`, `vercel-cron-schedules` tests.
+Id: `SCL-289` derived at the moment of use, 2026-11-24, after `git fetch --all --prune`, by `git grep -hoE 'SCL-[0-9]{3}' <ref> -- docs/SpecAudit/SPEC_CHANGES_LOG.md` across every remote ref: the highest allocated anywhere is `SCL-288` (`claude/worked-examples-task-approval`, #1533). Every open PR's head is a remote branch of this repository, so no unmerged claim is missed. One entry allocated.
