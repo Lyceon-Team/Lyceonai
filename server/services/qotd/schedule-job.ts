@@ -68,7 +68,16 @@ import { qotdToday, type QotdDbClient } from "./qotd-service";
 
 /** Day 0 of the section/domain rotation (a fixed constant: changing it reorders future days). */
 export const QOTD_ROTATION_EPOCH = "2026-01-01";
-export const QOTD_DAYS_AHEAD = 7;
+/**
+ * How far ahead the schedule is filled: today through today + 11.
+ *
+ * @implemented [2026-12-01; was 7] | plain English: the weekly #social QOTD post (owner brief
+ * "QOTD social output", Karl 2026-12-01) goes out on Thursday for the next Monday to Sunday and
+ * needs each of those days scheduled, plus the Monday after (Sunday's post goes out once that
+ * Monday is live, and the leak check compares against it): Thursday + 11. With 11, one missed
+ * daily run (Wednesday's run already reached the same Monday) still leaves the post complete.
+ */
+export const QOTD_DAYS_AHEAD = 11;
 const CANDIDATE_PAGE = 50;
 
 type Section = "M" | "RW";

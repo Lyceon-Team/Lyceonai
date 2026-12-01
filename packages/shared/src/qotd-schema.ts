@@ -493,3 +493,19 @@ export function qotdStat(attempts: number, correct: number): QotdStat {
     percent_correct: Math.round((Math.min(correct, attempts) / attempts) * 100),
   };
 }
+
+/**
+ * One day of the weekly #social QOTD post: its three carousel slides (by Slack file name, in
+ * posting order) and the caption blocks the nightly post carried.
+ *
+ * @spec [owner brief "QOTD social output" (Karl, 2026-12-01)] | @implemented [2026-12-01]
+ */
+export const qotdSocialWeekDaySchema = z.object({
+  qotd_date: qotdDateSchema,
+  slides: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
+  tiktok_caption: z.string().min(1),
+  tiktok_keywords: z.array(z.string().min(1)).min(1),
+  instagram_caption: z.string().min(1),
+  facebook_caption: z.string().min(1),
+});
+export type QotdSocialWeekDay = z.infer<typeof qotdSocialWeekDaySchema>;

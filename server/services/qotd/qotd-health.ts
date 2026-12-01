@@ -24,11 +24,15 @@
  *     unfilled day at ERROR, a throw at ERROR plus an alert (then rethrown, so the route answers
  *     500), then both health checks.
  *
- * WHICH JOB CHECKS WHAT. The fill runs at 07:15 UTC and covers today + 7. The daily-email job
- * runs at 06:05, 22:00 and 23:00 UTC. At 06:05 (just after Chicago midnight) the new day's
- * +7 is not filled yet, so the horizon there is legitimately 6: that run checks only "is there a
- * question today". The two evening runs come after the fill, so they run the horizon check too:
- * if the fill never ran, they find 6 and alert. That is the independent check.
+ * WHICH JOB CHECKS WHAT. The fill runs at 07:15 UTC and covers today + QOTD_DAYS_AHEAD (11 since
+ * 2026-12-01, for the weekly #social post, SCL-290; it was 7). The daily-email job runs at 06:05,
+ * 22:00 and 23:00 UTC. At 06:05 that run checks only "is there a question today". The two evening
+ * runs come after the fill and run the horizon check too, against QOTD_MIN_HORIZON_DAYS (7, the
+ * resilience brief's threshold, unchanged). OPEN FOR THE OWNER (SCL-290): with the fill at 11, one
+ * missed fill leaves the evening horizon at 10, so this check now alerts only after four missed
+ * fills in a row (it alerted on the first while the fill was 7). A failed fill still alerts at
+ * once (qotd_schedule_failed), and an unscheduled day of next week is reported in #social on
+ * Thursday by the weekly post; a fill that never ran at all is what this check is slower on.
  */
 import { z } from "zod";
 import { supabaseServer } from "../../../apps/api/src/lib/supabase-server";

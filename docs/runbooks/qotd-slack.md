@@ -11,6 +11,46 @@ posted: the run no longer makes a suggested Reddit post or yesterday's reveal (t
 comment on yesterday's Reddit post), the build's `post.json` carries neither (and is refused if it
 does), and `#social` has no Reddit item.
 
+## Weekly post (replaces the nightly post, Karl 2026-12-01)
+
+**Since 2026-12-01 there is no nightly `#social` post.** Every Thursday at 18:20 UTC the **QOTD
+social weekly** workflow (`.github/workflows/qotd-social-weekly.yml`,
+`scripts/qotd-social/weekly.ts`) posts the NEXT Monday to Sunday in one thread:
+
+1. Top message: `QOTD week <YYYY-Www> ready`.
+2. One reply per day: its three carousel slides (question, pause, answer) as files named
+   `<YYYY-MM-DD>_QOTD_slide-<n>.png`, with the scheduled time and the caption blocks the nightly
+   post carried (TikTok caption and keywords, Instagram caption, Facebook caption).
+3. Last reply: one code block, the scheduling prompt to paste into the browser agent.
+
+Each day is scheduled for **04:52 UTC the next day**, after that day's question closes at 04:00
+UTC, so the answer slide never goes out while its question is live. In US Eastern that is
+11:52 PM the same day in standard time and 12:52 AM the next day in daylight time; the prompt
+shows whichever applies (Karl's ruling, 2026-12-01).
+
+**Answers ahead of time (Karl's ruling, 2026-12-01):** the slides are read from the database
+(`qotd_social_week`, service role) up to 11 days before those questions go live, and slide 3 is
+the answer. `#social` therefore holds next week's answers: do not forward the thread or its
+files outside the team. This repository is public, so the workflow never uploads a real week's
+slides as a run artifact and logs dates and counts only.
+
+**When something is wrong**
+
+| What happened | What you see | What to do |
+|---|---|---|
+| A day of next week (or the Monday after it) has no scheduled question | No thread; ONE `#social` message: "QOTD week <YYYY-Www> not posted: no qotd_schedule row for <dates>."; the run fails | Fix the schedule (the daily schedule job fills 11 days ahead: `QOTD_DAYS_AHEAD`), then run the workflow by hand with that week |
+| The bot token lacks `files:write` (or `chat:write`, `files:read`) | Nothing in `#social`; the run fails, its log naming the scope | Add the scope under the Slack app's **OAuth & Permissions → Bot Token Scopes**, reinstall the app, re-run |
+| A day fails a check (does not fit, leak check, copy guard) | One "QOTD week … NOT posted" notice in `#social` with the reasons; the run fails | Fix the cause (or the question), re-run by hand |
+
+Re-running a week posts it again (nothing records that it was posted), as with the nightly.
+
+**Setup (Karl, once):** no new secrets (Karl, 2026-12-01, #1545). The workflow uses
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (already used by the worked examples) and
+`SLACK_BOT_TOKEN` (already set); the missing-day alert goes through the same bot. Apply `supabase/migrations/20261213000000_qotd_social_week.sql` before the first
+Thursday run.
+
+The rest of this runbook describes the per-day workflow, which now runs only when started by hand.
+
 Every night the **QOTD social assets** workflow (`.github/workflows/qotd-social.yml`, 04:05 UTC,
 five minutes after the QOTD day turns over at 04:00 UTC: Karl, 2026-10-27) builds the new day's
 portrait and story images and the captions. It uploads them as the run's download, then posts

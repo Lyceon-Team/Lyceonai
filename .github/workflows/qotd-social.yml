@@ -1,4 +1,5 @@
-# Question of the Day social assets: two images, the caption and the alt text, every day.
+# Question of the Day social assets: two images, the caption and the alt text, for one day.
+# (Hand-started only since 2026-12-01: the weekly post, qotd-social-weekly.yml, replaced the nightly.)
 #
 # @spec [Doc 10A §7, §11; owner decisions 2026-10-07 on the QOTD social assets (delivery as
 #   GitHub run downloads, the caption and alt text on the run page; portrait 1080x1350 + story
@@ -56,12 +57,12 @@
 name: QOTD social assets
 
 on:
-  schedule:
-    # 04:05 UTC: the QOTD day turns over at 04:00 UTC (Karl, 2026-10-27). The set is unchanged:
-    # 1/3-2/3 the day that just finished (TikTok), 3/3 the new day. A run
-    # before the database has switched finds /today still on the old day and is refused (the
-    # generator checks it against the 04:00 UTC day), so nothing is posted twice.
-    - cron: "5 4 * * *"
+  # NO SCHEDULE (owner brief "QOTD social output", Karl 2026-12-01): the nightly #social post is
+  # replaced by ONE weekly post, sent Thursday for next Monday to Sunday
+  # (.github/workflows/qotd-social-weekly.yml). This workflow stays for a hand-started run (one
+  # day's assets and post, e.g. a re-post) and for the pull request checks of the generator. The
+  # breakdown pilot job below ran after the nightly; it is HELD (Karl, 2026-11-03) and now runs
+  # only on a hand-started run.
   pull_request:
     paths:
       - .github/workflows/qotd-social.yml

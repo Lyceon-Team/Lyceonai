@@ -587,11 +587,13 @@ describe("future days are never generated early or publicly reachable", () => {
       expect(stale.problems).toContain(
         `source: the today payload is dated ${QOTD_FIXTURE_TODAY}, not today (${nextQotdDate(QOTD_FIXTURE_TODAY)})`,
       );
-    // The schedule is that one run: 04:05 UTC, five minutes into the new QOTD day.
+    // No nightly schedule since 2026-12-01 (owner brief "QOTD social output"): the weekly post
+    // (qotd-social-weekly.yml) replaced it; this workflow is hand-started only.
     const doc = parseYaml(
       readFileSync(resolve(ROOT, ".github/workflows/qotd-social.yml"), "utf8"),
-    ) as { on: { schedule: { cron: string }[] } };
-    expect(doc.on.schedule).toEqual([{ cron: "5 4 * * *" }]);
+    ) as { on: { schedule?: unknown; workflow_dispatch?: unknown } };
+    expect(doc.on.schedule).toBeUndefined();
+    expect(doc.on.workflow_dispatch).toBeDefined();
   });
 
   it("the generator reads only the public no-answer endpoint and past archive days", () => {

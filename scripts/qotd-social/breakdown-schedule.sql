@@ -17,8 +17,8 @@
 -- (scripts/qotd-social/check-breakdown-scripts.ts --schedule refuses one inside a checkout).
 --
 -- Output: one JSON array, a row per scheduled day after today (the 04:00 UTC QOTD day,
--- qotd_today()) up to today + 7, in date order (the scheduler fills 7 days ahead,
--- server/services/qotd/schedule-job.ts QOTD_DAYS_AHEAD), each
+-- qotd_today()) up to today + 7, in date order (the breakdown's own 7-day window; the scheduler
+-- fills further ahead, server/services/qotd/schedule-job.ts QOTD_DAYS_AHEAD), each
 --   { "qotd_date", "question_id", "option_order", "correct_display_letter", "section" }
 -- exactly as qotd_schedule stored them at scheduling (write-once, SCL-258). A grid-in day has
 -- "option_order": [] and "correct_display_letter": null. The shape is

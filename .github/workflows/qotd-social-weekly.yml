@@ -1,0 +1,115 @@
+# Question of the Day: the weekly #social post (next Monday to Sunday), every Thursday.
+#
+# @spec [owner brief "QOTD social output" (Karl, 2026-12-01): replace the nightly #social QOTD
+#   post with one weekly post, sent Thursday, covering next Mon-Sun; Karl's rulings 2026-12-01 (in
+#   session): next week's rows are read with the service role and the slides uploaded to #social
+#   ahead of time; each day is scheduled 04:52 UTC the next day, shown in US Eastern]
+#   | @implemented [2026-12-01]
+#
+# plain English: scripts/qotd-social/weekly.ts reads next week's scheduled days
+# (qotd_social_week, service role), renders each day's three carousel slides with the nightly's
+# renderer and checks, and posts "QOTD week <YYYY-Www> ready" with one thread reply per day and
+# the scheduling prompt as the last reply. A day without a scheduled question: no thread, only
+# one #social message, "QOTD week <YYYY-Www> not posted: no qotd_schedule row for <dates>.", sent
+# with the same bot token (Karl, 2026-12-01, #1545: no new secrets); the run fails.
+# A bot token without files:write (or chat:write, files:read): nothing is posted, the run fails
+# naming the scope.
+#
+# THIS REPOSITORY IS PUBLIC. The slides of days not yet live are never uploaded as run artifacts,
+# and the script logs dates and counts only. Pull requests run a dry run on the committed fixture
+# (past days, already public), whose slides ARE uploaded for review.
+#
+# Secrets (repository, all existing): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SLACK_BOT_TOKEN
+# (the existing bot, scopes chat:write, files:write, files:read). Variable: SOCIAL_SLACK_CHANNEL_ID. Setup: docs/runbooks/qotd-slack.md §"Weekly post".
+name: QOTD social weekly
+
+on:
+  schedule:
+    # Thursday 18:20 UTC: after the daily QOTD schedule job (07:15 UTC), which fills 11 days ahead,
+    # so next Monday to the Monday after are scheduled.
+    - cron: "20 18 * * 4"
+  pull_request:
+    paths:
+      - .github/workflows/qotd-social-weekly.yml
+      - scripts/qotd-social/weekly.ts
+      - scripts/qotd-social/generate.ts
+      - shared/qotd/social-week.ts
+      - shared/qotd/social.ts
+      - shared/qotd/tiktok.ts
+      - shared/qotd/projection.ts
+      - shared/slack/client.ts
+      - client/src/components/qotd/QotdTiktokSlide.tsx
+      - client/src/components/qotd/StaticMath.tsx
+      - packages/shared/src/qotd-schema.ts
+      - tests/fixtures/qotd/rows.json
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "ISO week to post, e.g. 2026-W50 (empty: next week)"
+        required: false
+        default: ""
+      slack_channel:
+        description: "Slack channel ID for this run only, e.g. a test channel (empty: SOCIAL_SLACK_CHANNEL_ID)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qotd-social-weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  week:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium (the build @playwright/test pins)
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Pull requests: the fixture week, every render and check, nothing sent, no secret.
+      - name: Weekly post (dry run on the fixture)
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p qotd-week-out
+          pnpm exec tsx scripts/qotd-social/weekly.ts --dry-run \
+            --fixture tests/fixtures/qotd/rows.json --week 2026-W50 --out qotd-week-out
+
+      - name: Upload the fixture week (pull requests only)
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qotd-week-fixture
+          path: |
+            qotd-week-out/*.png
+            qotd-week-out/*.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      # The service-role key: only the scheduled run or a manual run, from main (Karl's rulings
+      # 2026-11-11 / 2026-11-14; tests/ci/social-weekly-secret-guard.test.ts).
+      - name: Weekly post
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          WEEK: ${{ inputs.week }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ inputs.slack_channel || vars.SOCIAL_SLACK_CHANNEL_ID }}
+        run: pnpm exec tsx scripts/qotd-social/weekly.ts ${WEEK:+--week "$WEEK"}

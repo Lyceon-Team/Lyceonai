@@ -126,8 +126,9 @@ BEGIN
          AND p.proname IN ('qotd_question_is_eligible','qotd_schedule_candidates','qotd_schedule_insert',
                            'qotd_question_for','qotd_archive','qotd_record_attempt',
                            'rate_limit_check_and_increment_anon','sweep_rate_limit_ledger_anon',
-                           'qotd_schedule_candidate_page','qotd_schedule_upcoming','qotd_schedule_release')) <> 11 THEN
-    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-02 expected exactly 11 QOTD/anon-ledger functions';
+                           'qotd_schedule_candidate_page','qotd_schedule_upcoming','qotd_schedule_release',
+                           'qotd_social_week')) <> 12 THEN
+    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-02 expected exactly 12 QOTD/anon-ledger functions';
   END IF;
   FOR r IN
     SELECT p.oid, p.proname, p.prosecdef, p.proconfig
@@ -136,7 +137,8 @@ BEGIN
        AND p.proname IN ('qotd_question_is_eligible','qotd_schedule_candidates','qotd_schedule_insert',
                          'qotd_question_for','qotd_archive','qotd_record_attempt',
                          'rate_limit_check_and_increment_anon','sweep_rate_limit_ledger_anon',
-                         'qotd_schedule_candidate_page','qotd_schedule_upcoming','qotd_schedule_release')
+                         'qotd_schedule_candidate_page','qotd_schedule_upcoming','qotd_schedule_release',
+                         'qotd_social_week')
   LOOP
     IF NOT r.prosecdef OR r.proconfig IS NULL
        OR NOT EXISTS (SELECT 1 FROM unnest(r.proconfig) c WHERE c LIKE 'search_path=%') THEN
@@ -581,6 +583,48 @@ BEGIN
     RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-11 an export row is not the stored row';
   END IF;
   RAISE NOTICE '    OK Q-11 the breakdown schedule export is the stored rows of the 7 days after today (%), five keys each', n;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Q-12 the weekly #social post's read (SCL-290; Karl's ruling 2026-12-01: next week's rows,
+-- answers included, read with the service role): qotd_social_week returns the scheduled FUTURE
+-- days of its span, each the stored row (question, order, letter), refuses a span over 14 days,
+-- and is not executable by anon or authenticated (it carries answers of days not yet live).
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  n integer;
+  got integer;
+BEGIN
+  IF has_function_privilege('anon', 'public.qotd_social_week(date, date)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.qotd_social_week(date, date)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.qotd_social_week(date, date)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-12 qotd_social_week is not service_role-only';
+  END IF;
+  -- Presence first: the fixture schedule holds future days, so the comparison is non-trivial.
+  n := (SELECT count(*) FROM public.qotd_schedule s JOIN public.questions q ON q.id = s.question_id
+         WHERE s.qotd_date > public.qotd_today() AND s.qotd_date <= public.qotd_today() + 7
+           AND q.status = 'published'
+           AND (q.issue_flags IS NULL OR array_length(q.issue_flags, 1) IS NULL));
+  IF n < 5 THEN
+    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-12 fixture holds only % future days', n;
+  END IF;
+  SELECT count(*) INTO got
+    FROM public.qotd_social_week(public.qotd_today() + 1, public.qotd_today() + 7) w
+    JOIN public.qotd_schedule s ON s.qotd_date = w.qotd_date
+   WHERE w.question_id = s.question_id
+     AND w.option_order IS NOT DISTINCT FROM s.option_order
+     AND w.correct_display_letter IS NOT DISTINCT FROM s.correct_display_letter;
+  IF got <> n OR got <> (SELECT count(*) FROM public.qotd_social_week(public.qotd_today() + 1, public.qotd_today() + 7)) THEN
+    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-12 qotd_social_week returned % stored rows, expected %', got, n;
+  END IF;
+  BEGIN
+    PERFORM * FROM public.qotd_social_week(public.qotd_today(), public.qotd_today() + 14);
+    RAISE EXCEPTION 'QOTD_SCHEMA_GATE_FAILED: Q-12 a 15-day span was not refused';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL; -- refused, as it must be
+  END;
+  RAISE NOTICE '    OK Q-12 qotd_social_week: service_role only, the % stored future days, a 15-day span refused', n;
 END $$;
 
 ROLLBACK;
