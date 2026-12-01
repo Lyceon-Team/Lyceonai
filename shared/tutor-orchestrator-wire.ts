@@ -373,6 +373,34 @@ export const ORCHESTRATE_MAX_WORKED_STEPS = 3;
 
 // ── Request schema ───────────────────────────────────────────────────
 
+/**
+ * @spec [Karl's ruling 2026-11-30 (PR 2, closure plan G1-2: the runtime reader); Doc-03D_V1.2
+ *       §6.6-§6.8 (the curriculum store; surface_gate evaluated after retrieval, before the
+ *       prompt); migration 20261101010000 (curriculum_chunks_search)] | @implemented [2026-12-01]
+ * plain English: Lyceon's own teaching notes for the skill of the question in scope, retrieved
+ * by the BFF (server/services/tutor-curriculum-notes.ts) from ACTIVE curriculum_chunks rows,
+ * already filtered by surface_gate for this turn. At most CURRICULUM_NOTES_MAX. Method and
+ * teaching only: the bank-match check at ingestion keeps any chunk that carries a bank item out
+ * of the store. The worker renders them as ONE data block, and only on an artifact that opts in
+ * (lisa-default-v8); every other version ignores the field. Absent when the reader is off, when
+ * no question is in scope, or when it found nothing or failed (it fails open).
+ */
+export const CURRICULUM_NOTES_MAX = 3;
+export const curriculumNoteSchema = z
+  .object({
+    content: z.string().min(1).max(6000),
+    skill_codes: z.array(z.string().min(1)).min(1),
+    provenance: z.string().min(1),
+    content_type: z.enum([
+      "textbook",
+      "video_transcript",
+      "strategy",
+      "worked_example",
+    ]),
+  })
+  .strict();
+export type CurriculumNote = z.infer<typeof curriculumNoteSchema>;
+
 export const orchestrateRequestSchema = z.object({
   conversation_id: z.string().uuid(),
   student_id: z.string().uuid(),
@@ -447,6 +475,10 @@ export const orchestrateRequestSchema = z.object({
     })
     .strict()
     .nullable()
+    .optional(),
+  curriculum_notes: z
+    .array(curriculumNoteSchema)
+    .max(CURRICULUM_NOTES_MAX)
     .optional(),
 });
 

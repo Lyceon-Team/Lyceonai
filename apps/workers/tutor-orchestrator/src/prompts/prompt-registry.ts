@@ -31,6 +31,7 @@ import { LISA_DEFAULT_V4 } from "./lisa-default-v4.js";
 import { LISA_DEFAULT_V5 } from "./lisa-default-v5.js";
 import { LISA_DEFAULT_V6 } from "./lisa-default-v6.js";
 import { LISA_DEFAULT_V7 } from "./lisa-default-v7.js";
+import { LISA_DEFAULT_V8 } from "./lisa-default-v8.js";
 import { logEvent } from "../lib/vertex-client.js";
 
 // ── Artifact registry (loaded at bootstrap per §4.3) ────────────────
@@ -52,6 +53,9 @@ const ARTIFACTS_BY_VERSION: ReadonlyMap<string, PromptArtifact> = new Map([
   // v7 (2026-11-22, owner brief: v6 + the Reading & Writing worked-step rule) is the default for
   // every variant and the fallback (see LATEST_BY_VARIANT).
   [LISA_DEFAULT_V7.version, LISA_DEFAULT_V7],
+  // v8 (2026-12-01, G1-2: v7 + the teaching-notes block and rule) resolves by exact version only;
+  // it becomes the default only on Karl's ruling (2026-11-30).
+  [LISA_DEFAULT_V8.version, LISA_DEFAULT_V8],
 ]);
 
 /**
