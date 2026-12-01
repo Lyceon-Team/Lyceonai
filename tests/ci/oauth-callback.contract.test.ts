@@ -350,6 +350,37 @@ describe("OAuth callback routing (AL-4 OAuth path, AL-3, AL-7)", () => {
     );
   });
 
+  // Owner brief 2026-11-30 ("Show my parent"): the student's shared code, with its share tag,
+  // survives Google sign-up into onboarding, and onboarding hands it on to /guardian.
+  it("a share link's code and tag survive OAuth: into onboarding for a new guardian, home after", async () => {
+    const next = encodeURIComponent("/guardian?code=ABC234&from=share");
+    okExchange();
+    ensureProfileMock.mockResolvedValueOnce({
+      profile_completed_at: null,
+      is_under_13: false,
+      role: "guardian",
+    } satisfies ProfileShape);
+    const fresh = await request(makeApp()).get(
+      `/auth/callback?code=valid-code&next=${next}`,
+    );
+    expect(fresh.headers.location).toBe(
+      `https://lyceon.ai/profile/complete?next=${next}`,
+    );
+
+    okExchange();
+    ensureProfileMock.mockResolvedValueOnce({
+      profile_completed_at: "2026-06-17T00:00:00Z",
+      is_under_13: false,
+      role: "guardian",
+    } satisfies ProfileShape);
+    const done = await request(makeApp()).get(
+      `/auth/callback?code=valid-code&next=${next}`,
+    );
+    expect(done.headers.location).toBe(
+      "https://lyceon.ai/guardian?code=ABC234&from=share",
+    );
+  });
+
   it("UI-03 a first-time student from /calendar → /profile/complete?next=%2Fcalendar", async () => {
     okExchange();
     ensureProfileMock.mockResolvedValueOnce({

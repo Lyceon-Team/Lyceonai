@@ -16,7 +16,7 @@
     },
     {
       "notepad": "f(−7) = 147 − 294 + 151 = 4",
-      "voice": "Plug it in. One forty-seven, minus two ninety-four, plus one fifty-one. Four. That's f's lowest value."
+      "voice": "Plug it in. One hundred forty-seven, minus two hundred ninety-four, plus one hundred fifty-one. Four."
     },
     {
       "notepad": "x − 5: same lowest value",
@@ -30,7 +30,7 @@
   "answer": {
     "letter": "B",
     "notepad": "Answer: B) 17",
-    "voice": "Seventeen. That's B. Quick check: g's vertex sits at x equals negative two, and g of negative two is f of negative seven, plus thirteen."
+    "voice": "Seventeen. That's B. Quick check: g of negative two is f of negative seven, plus thirteen."
   },
   "trap": {
     "summary": "Stopping at f's minimum (4) and choosing A, or thinking the shift by 5 changes the minimum.",
