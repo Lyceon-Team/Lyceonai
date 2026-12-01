@@ -828,7 +828,7 @@ router.get(
  *
  * SCHEDULED AT 07:15 UTC: after America/Chicago midnight in both CST (06:00 UTC) and CDT
  * (05:00 UTC), so the build it triggers sees the day that just ended as an archive day. Because
- * the schedule is filled a week ahead, a missed run never leaves today without a question.
+ * the schedule is filled 11 days ahead (QOTD_DAYS_AHEAD), a missed run never leaves today without a question.
  * The run is monitored (QOTD resilience brief, Karl 2026-10-09; qotd-health.ts): one summary
  * line, every unfilled day at ERROR, and an owner alert (Slack + email, once per condition per
  * day) when it throws, leaves a day unfilled, or leaves the horizon under 7 days.

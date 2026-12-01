@@ -224,6 +224,26 @@ export async function runWeek(
   monday: string,
   deps: WeekDeps,
 ): Promise<WeekOutcome> {
+  // The renderer is closed on every path, the early returns (an incomplete week, a missing
+  // scope) included; closing twice is a no-op.
+  let closed = false;
+  const closeOnce = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    await deps.renderer.close();
+  };
+  try {
+    return await runWeekInner(monday, deps, closeOnce);
+  } finally {
+    await closeOnce();
+  }
+}
+
+async function runWeekInner(
+  monday: string,
+  deps: WeekDeps,
+  closeOnce: () => Promise<void>,
+): Promise<WeekOutcome> {
   const week = weekName(monday);
   const required = requiredDates(monday);
   const first = required[0] ?? monday;
@@ -284,7 +304,7 @@ export async function runWeek(
       else problems.push(...result.problems);
     }
   } finally {
-    await deps.renderer.close();
+    await closeOnce();
   }
   if (problems.length > 0) {
     // Counts only in the log (a problem can name a future answer; this log is public).

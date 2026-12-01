@@ -27,6 +27,7 @@ MIG="supabase/migrations/20261020000000_qotd_schema.sql"
 MIG_READ="supabase/migrations/20261031000000_qotd_readability_scheduler.sql"
 # SCL-258 (shuffle once): the last definer of qotd_question_for, qotd_archive and qotd_schedule_insert.
 MIG_SHUF="supabase/migrations/20261123000000_qotd_shuffle_once.sql"
+MIG_WEEK="supabase/migrations/20261213000000_qotd_social_week.sql"
 DB=qotd_mutations
 PASS=0; FAIL=0
 BACKUPS="$(mktemp -d /tmp/qotd-mut.XXXX)"
@@ -53,6 +54,8 @@ FILES=(
   "shared/slack/client.ts"
   "shared/qotd/projection.ts"
   ".github/workflows/qotd-social.yml"
+  "$MIG_WEEK"
+  ".github/workflows/qotd-social-weekly.yml"
 )
 for f in "${FILES[@]}"; do mkdir -p "$BACKUPS/$(dirname "$f")"; cp "$f" "$BACKUPS/$f"; done
 restore() { for f in "${FILES[@]}"; do cp "$BACKUPS/$f" "$f"; done; }
@@ -102,6 +105,7 @@ ROUTES=tests/ci/public-qotd-routes.contract.test.ts
 PAGES=tests/seo.qotd-pages.test.ts
 WIDGET=client/src/components/qotd/QotdWidget.test.tsx
 SOCIAL=tests/ci/qotd-social.test.ts
+WEEK=tests/ci/qotd-social-week.test.ts
 SCHED=tests/ci/qotd-schedule-job.test.ts
 READ=tests/ci/qotd-readability.test.ts
 AGREE=tests/ci/qotd-served-order.test.ts
@@ -128,7 +132,7 @@ if [ "$HAVE_PG" = 1 ]; then
 else
   echo "  SKIP  SQL plants — no Postgres at $PGHOST:$PGPORT (a skip, not a pass)"
 fi
-OUT="$(ts_check "$ROUTES" "$PAGES" "$WIDGET" "$SOCIAL" "$SCHED" "$READ" "$AGREE")"; RC=$?
+OUT="$(ts_check "$ROUTES" "$PAGES" "$WIDGET" "$SOCIAL" "$WEEK" "$SCHED" "$READ" "$AGREE")"; RC=$?
 [ "$RC" = 0 ] && ok "route + page + widget + social + scheduler + served-order tests green" || { bad "route + page + widget + social + scheduler + served-order tests not green"; echo "$OUT" | tail -30; }
 if [ "$HAVE_PG" = 1 ]; then
   OUT="$(backfill_check)"; RC=$?
@@ -150,6 +154,22 @@ if [ "$HAVE_PG" = 1 ]; then
   plant "$MIG_SHUF" "     AND s.qotd_date <= public.qotd_today()" "     AND TRUE" || { bad "M2 STALE"; exit 1; }
   OUT="$(sql_check)"; RC=$?
   expect_red "M2 future day readable" "Q-06 tomorrow is readable" "$OUT" "$RC"
+  restore
+
+  # The weekly #social post's read (SCL-290): next week's answers, service_role only.
+  [ "$(last_definer qotd_social_week)" = "$MIG_WEEK" ] || { bad "M83 targets $MIG_WEEK but qotd_social_week is last defined in $(last_definer qotd_social_week)"; exit 1; }
+  echo "=== (83) qotd_social_week left executable by anon/authenticated ==="
+  plant "$MIG_WEEK" \
+    "REVOKE ALL ON FUNCTION public.qotd_social_week(date, date) FROM PUBLIC, anon, authenticated;" \
+    "" || { bad "M83 STALE"; exit 1; }
+  OUT="$(sql_check)"; RC=$?
+  expect_red "M83 future answers executable by anon" "Q-02 qotd_social_week is executable by anon/authenticated" "$OUT" "$RC"
+  restore
+
+  echo "=== (84) qotd_social_week accepts any span (a bulk export of the schedule) ==="
+  plant "$MIG_WEEK" "OR p_end - p_start > 13 THEN" "OR p_end - p_start > 9999 THEN" || { bad "M84 STALE"; exit 1; }
+  OUT="$(sql_check)"; RC=$?
+  expect_red "M84 any span accepted" "Q-12 a 15-day span was not refused" "$OUT" "$RC"
   restore
 fi
 
@@ -693,12 +713,14 @@ OUT="$(ts_check "$SOCIAL")"; RC=$?
 expect_red "M70 run day is the 04:00 UTC day" "the 04:05 UTC run builds the new day and reveals the day that just ended" "$OUT" "$RC"
 restore
 
-echo "=== (71) the run is scheduled before the day turns over ==="
-plant .github/workflows/qotd-social.yml \
-  '    - cron: "5 4 * * *"' \
-  '    - cron: "55 3 * * *"' || { bad "M71 STALE"; exit 1; }
-OUT="$(ts_check "$SOCIAL")"; RC=$?
-expect_red "M71 04:05 UTC schedule" "the 04:05 UTC run builds the new day and reveals the day that just ended" "$OUT" "$RC"
+# M71 re-pointed (SCL-290, 2026-12-01): the nightly cron it planted on was removed when the weekly
+# post replaced the nightly. It now plants on the weekly workflow's Thursday schedule.
+echo "=== (71) the weekly post moves off Thursday ==="
+plant .github/workflows/qotd-social-weekly.yml \
+  '    - cron: "20 18 * * 4"' \
+  '    - cron: "20 18 * * 3"' || { bad "M71 STALE"; exit 1; }
+OUT="$(ts_check "$WEEK")"; RC=$?
+expect_red "M71 weekly post on Thursday" "runs on Thursday, after the daily schedule job" "$OUT" "$RC"
 restore
 
 # A listed day the archive does not serve is skipped by `--date latest` (seen 2026-10-29).
@@ -788,7 +810,7 @@ expect_red "M82 spoken form missing" "the Instagram caption and caption: the cor
 restore
 
 echo "=== RESTORED: re-check green ==="
-OUT="$(ts_check "$ROUTES" "$PAGES" "$WIDGET" "$SOCIAL" "$SCHED" "$READ" "$AGREE")"; RC=$?
+OUT="$(ts_check "$ROUTES" "$PAGES" "$WIDGET" "$SOCIAL" "$WEEK" "$SCHED" "$READ" "$AGREE")"; RC=$?
 [ "$RC" = 0 ] && ok "green after restore" || bad "not green after restore"
 
 echo "QOTD MUTATIONS: $PASS passed, $FAIL failed"

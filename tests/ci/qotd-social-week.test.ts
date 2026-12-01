@@ -299,7 +299,7 @@ describe("a fixture week with one missing qotd_schedule row posts nothing and al
       const rows = fixtureWeekRows(realRows(), MONDAY).filter(
         (r) => r.qotd_date !== gone,
       );
-      const { deps, slack, alerts } = harness(rows);
+      const { deps, slack, alerts, renderer } = harness(rows);
       const outcome = await runWeek(MONDAY, deps);
       expect(outcome).toEqual({
         status: "incomplete",
@@ -313,6 +313,7 @@ describe("a fixture week with one missing qotd_schedule row posts nothing and al
         "QOTD week 2026-W50 not posted: 1 day(s) have no scheduled question",
       );
       expect(alerts[0]?.lines.join("\n")).toContain(gone);
+      expect(renderer.closed).toBe(true);
     },
   );
 
@@ -320,7 +321,7 @@ describe("a fixture week with one missing qotd_schedule row posts nothing and al
     const rows = fixtureWeekRows(realRows(), MONDAY).filter(
       (r) => r.qotd_date !== "2026-12-14",
     );
-    const { deps, slack, alerts } = harness(rows);
+    const { deps, slack, alerts, renderer } = harness(rows);
     expect((await runWeek(MONDAY, deps)).status).toBe("incomplete");
     expect(slack.calls).toHaveLength(0);
     expect(alerts).toHaveLength(1);
@@ -329,7 +330,7 @@ describe("a fixture week with one missing qotd_schedule row posts nothing and al
 
 describe("the bot token's scopes are checked before anything is posted", () => {
   it("no files:write: stops, names the scope, posts nothing", async () => {
-    const { deps, slack, alerts, logs } = harness(
+    const { deps, slack, alerts, logs, renderer } = harness(
       fixtureWeekRows(realRows(), MONDAY),
       "chat:write,files:read",
     );
@@ -342,6 +343,7 @@ describe("the bot token's scopes are checked before anything is posted", () => {
     expect(slack.calls.map((c) => c.method)).toEqual(["auth.test"]);
     expect(alerts).toHaveLength(0);
     expect(logs.join("\n")).toContain("lacks files:write");
+    expect(renderer.closed).toBe(true);
   });
 });
 
@@ -381,7 +383,9 @@ describe("the weekly workflow (this repository is public)", () => {
       JSON.stringify(s).includes("secrets."),
     );
     expect(withSecrets.map((s) => s.name)).toEqual(["Weekly post"]);
-    expect(withSecrets[0]?.if).toBe("github.event_name != 'pull_request'");
+    expect(withSecrets[0]?.if).toBe(
+      "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+    );
     const dry = steps.find(
       (s) => s.name === "Weekly post (dry run on the fixture)",
     );

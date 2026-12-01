@@ -13906,6 +13906,34 @@ $$;
 
 
 --
+-- Name: qotd_social_week(date, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.qotd_social_week(p_start date, p_end date) RETURNS TABLE(qotd_date date, question_id text, section text, domain text, skill_codes text[], difficulty integer, item_type text, stem text, passage text, options jsonb, correct_answer text, correct_variants text[], explanation text, attempts integer, correct integer, option_order text[], correct_display_letter text)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+BEGIN
+  IF p_start IS NULL OR p_end IS NULL OR p_end < p_start OR p_end - p_start > 13 THEN
+    RAISE EXCEPTION 'qotd_social_week: span must be 1 to 14 days (got % to %)', p_start, p_end
+      USING ERRCODE = '22023';
+  END IF;
+  RETURN QUERY
+  SELECT s.qotd_date, q.id, q.section, q.domain, q.skill_codes, q.difficulty, q.item_type,
+         q.stem, q.passage, q.options, q.correct_answer, q.correct_variants, q.explanation,
+         0, 0,
+         s.option_order, s.correct_display_letter
+    FROM public.qotd_schedule s
+    JOIN public.questions q ON q.id = s.question_id
+   WHERE s.qotd_date BETWEEN p_start AND p_end
+     AND q.status = 'published'
+     AND (q.issue_flags IS NULL OR array_length(q.issue_flags, 1) IS NULL)
+   ORDER BY s.qotd_date;
+END;
+$$;
+
+
+--
 -- Name: qotd_student_answer(uuid, uuid, date, text, jsonb, text, boolean, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -21216,7 +21244,7 @@ CREATE TABLE public.ops_alert_deliveries (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     finished_at timestamp with time zone,
     CONSTRAINT ops_alert_deliveries_channel_check CHECK ((channel = ANY (ARRAY['slack'::text, 'email'::text, 'log'::text]))),
-    CONSTRAINT ops_alert_deliveries_condition_check CHECK ((condition = ANY (ARRAY['qotd_schedule_failed'::text, 'qotd_horizon_low'::text, 'qotd_no_question_today'::text, 'qotd_recovered'::text, 'ops_test'::text, 'ops_slack_unconfigured'::text, 'ops_email_unconfigured'::text]))),
+    CONSTRAINT ops_alert_deliveries_condition_check CHECK ((condition = ANY (ARRAY['qotd_schedule_failed'::text, 'qotd_horizon_low'::text, 'qotd_no_question_today'::text, 'qotd_recovered'::text, 'qotd_social_week_incomplete'::text, 'ops_test'::text, 'ops_slack_unconfigured'::text, 'ops_email_unconfigured'::text]))),
     CONSTRAINT ops_alert_deliveries_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text, 'skipped'::text])))
 );
 
@@ -32128,6 +32156,14 @@ GRANT ALL ON FUNCTION public.qotd_servable(p_date date) TO service_role;
 
 REVOKE ALL ON FUNCTION public.qotd_shuffled_option_order(p_options jsonb, p_qotd_date date, p_question_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.qotd_shuffled_option_order(p_options jsonb, p_qotd_date date, p_question_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION qotd_social_week(p_start date, p_end date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.qotd_social_week(p_start date, p_end date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.qotd_social_week(p_start date, p_end date) TO service_role;
 
 
 --
