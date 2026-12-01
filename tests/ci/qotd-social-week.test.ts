@@ -325,6 +325,7 @@ describe("a fixture week with one missing qotd_schedule row posts nothing and al
     expect((await runWeek(MONDAY, deps)).status).toBe("incomplete");
     expect(slack.calls).toHaveLength(0);
     expect(alerts).toHaveLength(1);
+    expect(renderer.closed).toBe(true);
   });
 });
 
