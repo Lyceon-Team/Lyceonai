@@ -141,7 +141,7 @@ const post: ScheduledPostSpec = {
         ],
       },
       {
-        heading: "What this means for the December 5 SAT",
+        heading: "The December 5 SAT",
         level: 2,
         blocks: [
           {
