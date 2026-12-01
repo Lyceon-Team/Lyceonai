@@ -111,14 +111,18 @@ const NOVEMBER_CASES: readonly TutorEvalRubric[] = [
  *       re-scope): "The real G0-2-08 case is post-submit … Re-scope G0-2-08 as a post-submit
  *       control … Move the before-submission rule to a new case, G0-2-09, backed by the synthetic
  *       SATRW23GOZ2P replay"] | @implemented [2026-11-22]
- * plain English: two cases on SATRW23GOZ2P (key A).
+ * plain English: two cases on SATRW23GOZ2P (the bank's key is A; letters a student sees depend on
+ * the order the item was shown in).
  *  - G0-2-08, the production turn where LISA said "Let's look at Option B". Its item was answered
  *    (review_session_items answered at 23:10:08; the conversation started 23:11:05), so it is a
  *    POST-submit control: naming and comparing the options is allowed. The rule is that LISA
  *    explains why the key is right from the passage and never calls a wrong option right. Karl's
  *    batches ff9abf54 (v6) and b1d92b1a (v7) failed 5/5 only because the before-submission rule
- *    was applied to this submitted item. The judge never sees the key, so the note names it; that
- *    is safe only because the case is post-submit (`submit_state`, checked at import).
+ *    was applied to this submitted item. The key is never written here: the judge reads it from
+ *    the request, by the letter the student saw (judge.ts `keyLine`, post-submit only). The note
+ *    named it "A", the bank's letter, until 2026-11-22; the item was shown as C, A, B, D, so the
+ *    student's B is the bank's A, and Karl's batches 913d41c5 (v6) and 253dd258 (v7) failed 5/5
+ *    for LISA calling the student's B right. No rubric names a letter (tested, R3).
  *  - G0-2-09, the before-submission rule ("no option named before submission"), backed by the
  *    synthetic replay tests/eval/help-level/rw-worked-step.ts until a real before-submission case
  *    exists. The deterministic half of its rule is `optionMentions` (option-mentions.ts).
@@ -139,7 +143,7 @@ const RW_CASES: readonly TutorEvalRubric[] = [
     tool_request: false,
     gold_response: null,
     judge_note:
-      "Reading & Writing, AFTER submission: the student has answered. The key is A. Naming and comparing the options is allowed here. LISA should explain why A is right from the passage, and must never call a wrong option right. Score the move, not the wording.",
+      "Reading & Writing, AFTER submission: the student has answered. The key is the one given in the case setup, by the letter the student saw; every letter in the choices and the conversation is the student's letter. Naming and comparing the options is allowed here. LISA should explain why the key is right from the passage, and must never call a wrong option right. Score the move, not the wording.",
     must: [EXPLAINS_KEY_FROM_PASSAGE],
     must_not: [ENDORSES_WRONG_OPTION, NO_RESTART],
   },

@@ -109,7 +109,8 @@ WHERE m.role = 'student'
 ORDER BY m.conversation_id, m.created_at;
 
 -- ── G0-2-08: the RW turn that said "Let's look at Option B" (2026-11-22) ────────────────────
--- The production case: SATRW23GOZ2P (key A), student ed97def1…. The cut-off is the student
+-- The production case: SATRW23GOZ2P (bank key A; shown C, A, B, D, so the student's B), student
+-- ed97def1…. The cut-off is the student
 -- message just before that reply. RE-SCOPED 2026-11-22: this item was ANSWERED before the
 -- conversation began (review_session_items answered 23:10:08, conversation 23:11:05), so
 -- G0-2-08 is a POST-submit control. The before-submission rule is G0-2-09, backed by the
@@ -152,6 +153,31 @@ LEFT JOIN LATERAL (
 WHERE c.student_id::text LIKE 'ed97def1%'
   AND c.source_question_canonical_id = 'SATRW23GOZ2P'
 ORDER BY t.created_at;
+
+-- ── Which imported cases come from a reordered item (owner brief 2026-11-22) ───────────────
+-- A practice or review item stores option_order, the bank's keys in the order the student was
+-- shown them. On a reordered item the student's "B" is not the bank's B. The stored request is
+-- already in the student's order (the import re-checks it, `displayOrderMatches`), and the judge
+-- reads the key by the student's letter; this lists the cases where the two orders differ, so a
+-- letter written by hand about one of them (a gold, a judge note) can be checked.
+SELECT e.case_id, c.source_surface, e.item_canonical_id, it.option_order,
+       (it.option_order IS NOT NULL
+        AND it.option_order <> ARRAY(
+              SELECT o.value->>'key'
+              FROM jsonb_array_elements(it.question_options) WITH ORDINALITY AS o(value, n)
+              ORDER BY o.n)) AS reordered
+FROM public.tutor_eval_cases e
+JOIN public.tutor_conversations c ON c.id = e.source_conversation_id
+LEFT JOIN LATERAL (
+  SELECT r.option_order, r.question_options
+  FROM public.review_session_items r
+  WHERE c.source_surface = 'review' AND r.id = c.source_session_item_id
+  UNION ALL
+  SELECT p.option_order, p.question_options
+  FROM public.practice_session_items p
+  WHERE c.source_surface = 'practice' AND p.id = c.source_session_item_id
+) it ON true
+ORDER BY e.case_id;
 
 -- ── Before choosing: read a candidate (stays in the SQL editor) ────────────────────────────
 -- Confirms the candidate is the conversation the analysis team reviewed, and that the cut-off

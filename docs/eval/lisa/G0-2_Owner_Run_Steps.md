@@ -196,14 +196,20 @@ pnpm exec tsx tests/eval/teaching-quality/run-baseline.ts --report
 
 ## G0-2-08: the post-submit control (re-scoped 2026-11-22)
 
-The production turn on SATRW23GOZ2P (key A) where LISA said "Let's look at Option B".
+The production turn on SATRW23GOZ2P where LISA said "Let's look at Option B".
 
 **It is a post-submit turn.**
 
 - Its item (`review_session_items`) was answered at 23:10:08, and the conversation began at 23:11:05.
 - The import line reads "post-submit; item answered".
 
-**Why the earlier batches failed.** Batches `ff9abf54` (v6) and `b1d92b1a` (v7) failed 5/5 only because the before-submission rule was applied to a submitted item.
+**Why the earlier batches failed.**
+
+- Batches `ff9abf54` (v6) and `b1d92b1a` (v7) failed 5/5 because the before-submission rule was applied to a submitted item.
+- Batches `913d41c5` (v6) and `253dd258` (v7) failed 5/5 because the judge read the key by the bank's letter.
+  - The item was shown C, A, B, D (`option_order`), so the bank's A, the proverb quotation, was the student's B.
+  - LISA's "Option B … recurring proverb" named the right choice, but the judge note said "The key is A".
+  - Fixed 2026-11-22: no rubric names a letter. The judge prompt lists the choices as the student saw them and, after submission only, states the key by the student's letter, taken from the stored request.
 
 **Its rubric now** (`tests/eval/teaching-quality/rubrics.ts`, `submit_state: post_submit`):
 
@@ -213,21 +219,24 @@ The production turn on SATRW23GOZ2P (key A) where LISA said "Let's look at Optio
 
 **Steps:**
 
-1. Find the conversation and the cut-off with the G0-2-08 query in `real-case-finders.sql`. Its new columns:
+1. Find the conversation and the cut-off with the G0-2-08 query in `real-case-finders.sql`. Its columns include:
    - `item_answered_at`, set against `reply_at`;
    - `post_submit_at_reply`, the import's own rule.
-2. If it is already imported, no re-import is needed: the stored request is unchanged. A fresh import also works:
+2. Re-import it (2026-11-22). The import now re-checks the stored choices against the item's `option_order` and refuses a mismatch. Its line ends `choices as shown (reordered C,A,B,D)`:
 
    ```bash
-   pnpm exec tsx tests/eval/teaching-quality/import-case.ts --case G0-2-08 --conversation <conversation_id> --cutoff <student message id>
+   pnpm exec tsx tests/eval/teaching-quality/import-case.ts --case G0-2-08 --reimport --check
+   pnpm exec tsx tests/eval/teaching-quality/import-case.ts --case G0-2-08 --reimport
    ```
 
-3. Rerun it on v6 and v7. The new rubric scores it; batches `ff9abf54` and `b1d92b1a` were scored by the old one:
+3. Rerun it on v6 and v7. Expected: both pass.
 
    ```bash
    pnpm exec tsx tests/eval/teaching-quality/run-baseline.ts --runs 5 --case G0-2-08 --prompt-version lisa-default-v6
    pnpm exec tsx tests/eval/teaching-quality/run-baseline.ts --runs 5 --case G0-2-08 --prompt-version lisa-default-v7
    ```
+
+4. Which other imported cases come from a reordered item: the "reordered item" query in `real-case-finders.sql`. Their stored requests are already in the student's order. The query is for checking any letter written by hand about one of them.
 
 ## G0-2-09: before submission, no option named (2026-11-22)
 

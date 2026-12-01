@@ -18,6 +18,10 @@
  *   S1–S3 (owner brief 2026-11-22) a rubric scoped to one submit state is refused at import on a
  *      cut-off in the other: G0-2-09 (before submission) on an answered item, G0-2-08 (the
  *      post-submit control) on an unanswered one; an unscoped rubric imports in either.
+ *   D1–D3 (owner brief 2026-11-22, G0-2-08) the stored choices are the item's as the student saw
+ *      them: SATRW23GOZ2P shown C, A, B, D is accepted only with the proverb quotation (the bank's
+ *      A) lettered B; the same choices in bank order are refused, at the pure check and through
+ *      the whole import; a malformed option_order is refused; no item or no choices is "n/a".
  *   H1 (owner brief 2026-11-11) G0-2-04's window, "Walk me through it" then three "Got it, next
  *      step" taps, before submission: the WRITTEN case carries help_level worked_step (the final
  *      step 3) and submit_state pre_submit, computed by the route's own per-turn step. Before
@@ -163,10 +167,17 @@ vi.mock("../../server/services/tutor-context", async () => {
 import {
   conversationRowSchema,
   messageRowSchema,
+  displayOrderMatches,
   parseRow,
   runImport,
   sessionItemRowSchema,
 } from "../eval/teaching-quality/import-case";
+
+/** The choices the mocked envelope carries, as the item row holds them (bank order). */
+const GOLDEN_OPTIONS = [
+  { key: "A", text: "1" },
+  { key: "B", text: "2" },
+];
 
 const STUDENT = "6a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
 const CONVERSATION = "7b2c3d4e-5f6a-4b7c-8d9e-9f0a1b2c3d4e";
@@ -284,6 +295,8 @@ describe("import: --check on a canonical-id conversation (2026-11-11)", () => {
       id: ITEM,
       status: "served",
       answered_at: null,
+      question_options: GOLDEN_OPTIONS,
+      option_order: null,
     });
     db.current.seed("tutor_messages", {
       id: CUTOFF,
@@ -318,7 +331,7 @@ describe("import: --check on a canonical-id conversation (2026-11-11)", () => {
     expect(line).toBe(
       "G0-2-04: checked, not written; 1 message(s) in the window; pre-submit; " +
         "item served; scan key set; memory 0 kept, 0 dropped as after the cut-off; " +
-        "help ask from 1 student turn(s)",
+        "help ask from 1 student turn(s); choices as shown (bank order)",
     );
     // The canonical id reached both readers that need it.
     expect(scanKeyCalls).toEqual(["SATM2CN39N2"]);
@@ -417,6 +430,8 @@ describe("import: help level from the case's own window (owner brief 2026-11-11)
       id: ITEM,
       status: "served",
       answered_at: null,
+      question_options: GOLDEN_OPTIONS,
+      option_order: null,
     });
     const intents: Array<"walkthrough" | "step_understood"> = [
       ...(withOpener ? (["walkthrough"] as const) : []),
@@ -554,7 +569,7 @@ describe("import: help level from the case's own window (owner brief 2026-11-11)
       await expect(
         runImport(["--case", "G0-2-04", "--reimport"]),
       ).resolves.toMatch(
-        /^G0-2-04: imported; .*help worked_step step 3 \(final\) from 4 student turn\(s\)$/,
+        /^G0-2-04: imported; .*help worked_step step 3 \(final\) from 4 student turn\(s\); choices as shown \(bank order\)$/,
       );
     } finally {
       captureWrites.on = false;
@@ -567,6 +582,111 @@ describe("import: help level from the case's own window (owner brief 2026-11-11)
       runImport(["--case", "G0-2-04", "--reimport", "--cutoff", cutoff]),
     ).rejects.toThrow(
       "--reimport takes the conversation, cut-off and owner flag",
+    );
+  });
+});
+
+describe("import: the choices as the student saw them (owner brief 2026-11-22)", () => {
+  // SATRW23GOZ2P's four choices as the bank holds them, abbreviated (the check compares keys and
+  // texts, so any texts serve); review_session_items f95713fa showed them C, A, B, D.
+  const BANK = [
+    { key: "A", text: "the recurring proverb ... argumentative pivot" },
+    { key: "B", text: "spare prose style ... Ernest Hemingway" },
+    { key: "C", text: "commercial success ... Western markets" },
+    { key: "D", text: "write in English rather than Igbo" },
+  ];
+  const ROW = {
+    status: "answered" as const,
+    answered_at: "2026-11-21T23:10:08+00:00",
+    question_options: BANK,
+    option_order: ["C", "A", "B", "D"],
+  };
+  const AS_SHOWN = ["C", "A", "B", "D"].map((k, i) => ({
+    key: ["A", "B", "C", "D"][i] ?? "",
+    text: BANK.find((o) => o.key === k)?.text ?? "",
+  }));
+
+  it("D1 the shown order is accepted with the proverb quotation as B; bank order is refused", () => {
+    // Presence first: the shown order really letters the bank's A as B.
+    expect(AS_SHOWN[1]).toEqual({ key: "B", text: BANK[0]?.text });
+    expect(displayOrderMatches(ROW, { options: AS_SHOWN })).toEqual({
+      ok: true,
+      order: "as shown (reordered C,A,B,D)",
+    });
+    expect(displayOrderMatches(ROW, { options: BANK })).toEqual({
+      ok: false,
+      error:
+        "the request's choices are not in the order the student saw them (option_order)",
+    });
+    expect(
+      displayOrderMatches(
+        { ...ROW, option_order: ["A", "B", "C", "D"] },
+        { options: BANK },
+      ),
+    ).toEqual({ ok: true, order: "as shown (bank order)" });
+  });
+
+  it("D2 a malformed order is refused; no item or no choices is n/a", () => {
+    expect(
+      displayOrderMatches(
+        { ...ROW, option_order: ["C", "A", "B"] },
+        { options: AS_SHOWN },
+      ).ok,
+    ).toBe(false);
+    expect(displayOrderMatches(null, { options: AS_SHOWN })).toEqual({
+      ok: true,
+      order: "n/a",
+    });
+    expect(displayOrderMatches(ROW, { options: [] })).toEqual({
+      ok: true,
+      order: "n/a",
+    });
+  });
+
+  it("D3 the whole import refuses a case whose request letters a reordered item in bank order", async () => {
+    db.current = new FakeTutorDb();
+    db.current.seed("tutor_conversations", {
+      ...practiceConversationRow(),
+      created_at: "2026-11-04T18:15:00.000000+00:00",
+    });
+    // The item was shown B, A; the mocked envelope carries the bank's A, B.
+    db.current.seed("practice_session_items", {
+      id: ITEM,
+      status: "served",
+      answered_at: null,
+      question_options: GOLDEN_OPTIONS,
+      option_order: ["B", "A"],
+    });
+    db.current.seed("tutor_messages", {
+      id: CUTOFF,
+      conversation_id: CONVERSATION,
+      student_id: STUDENT,
+      role: "student",
+      message: "synthetic question",
+      intent: null,
+      created_at: "2026-11-04T18:20:11.123456+00:00",
+    });
+    db.current.seed("tutor_messages", {
+      id: REPLY,
+      conversation_id: CONVERSATION,
+      student_id: STUDENT,
+      role: "tutor",
+      message: "synthetic reply",
+      intent: null,
+      created_at: "2026-11-04T18:20:15.000000+00:00",
+    });
+    await expect(
+      runImport([
+        "--case",
+        "G0-2-04",
+        "--conversation",
+        CONVERSATION,
+        "--cutoff",
+        CUTOFF,
+        "--check",
+      ]),
+    ).rejects.toThrow(
+      "the request's choices are not in the order the student saw them",
     );
   });
 });
