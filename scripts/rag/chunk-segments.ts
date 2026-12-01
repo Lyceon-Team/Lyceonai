@@ -30,12 +30,31 @@
  * <out>-delivery.jsonl (kept delivery notes), <out>-drops.jsonl. Our words only: no transcript
  * exists, and no instructor wording survives the audit.
  *
+ * Flags added 2026-12-01 (Karl's ruling 2026-11-30: chunk steps for the existing write-ups,
+ * approved focused segments only, inside the $32 cap):
+ *  - `--approved <csv>` (video_id, start_s): the approved set, from list-approved-writeups.ts,
+ *    in place of the review file's `approve` column. It adds the 2026-11-22 approvals, which the
+ *    review file predates. The review file still supplies sub-skills, spans and summaries.
+ *  - `--skip-delivery`: run the facts only. Delivery notes never enter chunk text (plan
+ *    2026-11-22 step 4), and the cap is spent on the chunks first.
+ *  - A call that fails (the model's answer is not JSON, or fails its schema) drops that piece
+ *    with reason `call_failed` and the run goes on. Before 2026-12-01 one failed call ended the
+ *    run, and the cost of the calls then in flight was billed but never recorded.
+ *  - Every paid call, failed ones included, is appended to <cache>/ledger.jsonl with its cost
+ *    the moment it returns, so the spend survives a crash.
+ *
  * Usage: NODE_USE_ENV_PROXY=1 pnpm exec tsx scripts/rag/chunk-segments.ts \
  *          --review docs/plans/lisa-video-library/segments-gaps-2026-11-04-review.csv \
  *          --writeups docs/plans/lisa-video-library/writeups-2026-11-04.jsonl \
  *          --out docs/plans/lisa-video-library/segment-chunks-2026-11-05 --cap-usd 7
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -200,6 +219,8 @@ async function main(): Promise<void> {
       out: { type: "string" },
       "cap-usd": { type: "string" },
       only: { type: "string" },
+      approved: { type: "string" },
+      "skip-delivery": { type: "boolean", default: false },
       // Sub-skill ids whose segments run first, in this order, so a run the cap stops covers
       // the named gaps before the rest (content-gaps-step0.md §3).
       first: { type: "string" },
@@ -252,7 +273,10 @@ async function main(): Promise<void> {
     (r) => (r.approve ?? "").trim().toLowerCase() === "yes",
   );
   const approvedKeys = new Set(
-    approvedRows.map((r) => `${r.video_id}:${r.start_s}`),
+    (values.approved === undefined
+      ? approvedRows
+      : readCsvRows(values.approved)
+    ).map((r) => `${r.video_id}:${Number(r.start_s)}`),
   );
   const targets = all.filter(
     (s) =>
@@ -284,6 +308,7 @@ async function main(): Promise<void> {
   // ── Calls: cached by VIDEO_PROMPT_VERSION, every one reserved against the cap ──
   const dir = resolve(CACHE_DIR, "segment-chunks", VIDEO_PROMPT_VERSION);
   mkdirSync(resolve(dir, "calls"), { recursive: true });
+  const ledger = resolve(dir, "ledger.jsonl");
   const price = priceOf(model);
   let spent = 0;
   let reserved = 0;
@@ -336,6 +361,10 @@ async function main(): Promise<void> {
       return value;
     } finally {
       reserved -= estimate;
+      appendFileSync(
+        ledger,
+        `${JSON.stringify({ at: new Date().toISOString(), stage: a.stage, call: sha256(a.key).slice(0, 16), usd: usage.usd })}\n`,
+      );
       spent += usage.usd;
       billed = addUsage(billed, usage);
       byStage.set(a.stage, addUsage(byStage.get(a.stage) ?? ZERO_USAGE, usage));
@@ -448,6 +477,7 @@ async function main(): Promise<void> {
         }
 
         // 2. How the instructor explains: the same rewrite and drop-only audit.
+        if (values["skip-delivery"]) return;
         const notes = deliveryText(w.delivery);
         if (notes === null) return;
         const d = await rewriteAuditCheck({
@@ -498,7 +528,13 @@ async function main(): Promise<void> {
           unreached.push(`${key} (${err.message})`);
           return;
         }
-        throw err;
+        // One failed call loses that segment's remaining pieces, not the run.
+        drops.push({
+          segment: key,
+          part: "facts",
+          reason: "call_failed",
+          detail: err instanceof Error ? err.message : String(err),
+        });
       }
     },
   );
