@@ -31,8 +31,8 @@
  * resilience brief's threshold, unchanged). OPEN FOR THE OWNER (SCL-290): with the fill at 11, one
  * missed fill leaves the evening horizon at 10, so this check now alerts only after four missed
  * fills in a row (it alerted on the first while the fill was 7). A failed fill still alerts at
- * once (qotd_schedule_failed), and an unscheduled day of next week alerts on Thursday
- * (qotd_social_week_incomplete); a fill that never ran at all is what this check is slower on.
+ * once (qotd_schedule_failed), and an unscheduled day of next week is reported in #social on
+ * Thursday by the weekly post; a fill that never ran at all is what this check is slower on.
  */
 import { z } from "zod";
 import { supabaseServer } from "../../../apps/api/src/lib/supabase-server";

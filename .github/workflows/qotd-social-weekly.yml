@@ -9,8 +9,9 @@
 # plain English: scripts/qotd-social/weekly.ts reads next week's scheduled days
 # (qotd_social_week, service role), renders each day's three carousel slides with the nightly's
 # renderer and checks, and posts "QOTD week <YYYY-Www> ready" with one thread reply per day and
-# the scheduling prompt as the last reply. A day without a scheduled question: nothing is posted
-# and one ops alert goes out (Slack webhook + email, the server's sendOpsAlert); the run fails.
+# the scheduling prompt as the last reply. A day without a scheduled question: no thread, only
+# one #social message, "QOTD week <YYYY-Www> not posted: no qotd_schedule row for <dates>.", sent
+# with the same bot token (Karl, 2026-12-01, #1545: no new secrets); the run fails.
 # A bot token without files:write (or chat:write, files:read): nothing is posted, the run fails
 # naming the scope.
 #
@@ -18,10 +19,8 @@
 # and the script logs dates and counts only. Pull requests run a dry run on the committed fixture
 # (past days, already public), whose slides ARE uploaded for review.
 #
-# Secrets (repository): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SLACK_BOT_TOKEN (the existing
-# bot, scopes chat:write, files:write, files:read); for the ops alert SLACK_ALERTS_WEBHOOK_URL,
-# OPS_ALERT_EMAIL, RESEND_API_KEY, NOTIFICATION_FROM_EMAIL (the server's values). Variable:
-# SOCIAL_SLACK_CHANNEL_ID. Setup: docs/runbooks/qotd-slack.md §"Weekly post".
+# Secrets (repository, all existing): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SLACK_BOT_TOKEN
+# (the existing bot, scopes chat:write, files:write, files:read). Variable: SOCIAL_SLACK_CHANNEL_ID. Setup: docs/runbooks/qotd-slack.md §"Weekly post".
 name: QOTD social weekly
 
 on:
@@ -113,8 +112,4 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ inputs.slack_channel || vars.SOCIAL_SLACK_CHANNEL_ID }}
-          SLACK_ALERTS_WEBHOOK_URL: ${{ secrets.SLACK_ALERTS_WEBHOOK_URL }}
-          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          NOTIFICATION_FROM_EMAIL: ${{ secrets.NOTIFICATION_FROM_EMAIL }}
         run: pnpm exec tsx scripts/qotd-social/weekly.ts ${WEEK:+--week "$WEEK"}

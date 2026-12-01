@@ -21244,7 +21244,7 @@ CREATE TABLE public.ops_alert_deliveries (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     finished_at timestamp with time zone,
     CONSTRAINT ops_alert_deliveries_channel_check CHECK ((channel = ANY (ARRAY['slack'::text, 'email'::text, 'log'::text]))),
-    CONSTRAINT ops_alert_deliveries_condition_check CHECK ((condition = ANY (ARRAY['qotd_schedule_failed'::text, 'qotd_horizon_low'::text, 'qotd_no_question_today'::text, 'qotd_recovered'::text, 'qotd_social_week_incomplete'::text, 'ops_test'::text, 'ops_slack_unconfigured'::text, 'ops_email_unconfigured'::text]))),
+    CONSTRAINT ops_alert_deliveries_condition_check CHECK ((condition = ANY (ARRAY['qotd_schedule_failed'::text, 'qotd_horizon_low'::text, 'qotd_no_question_today'::text, 'qotd_recovered'::text, 'ops_test'::text, 'ops_slack_unconfigured'::text, 'ops_email_unconfigured'::text]))),
     CONSTRAINT ops_alert_deliveries_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text, 'skipped'::text])))
 );
 

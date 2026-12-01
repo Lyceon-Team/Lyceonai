@@ -20,7 +20,6 @@ import { QOTD_ARCHIVE_ROWS, qotdTodayRow } from "../lib/qotd-fixture";
 import type { QotdRow } from "../../shared/qotd/projection";
 import type { QotdTiktokCarousel } from "../../packages/shared/src/qotd-schema";
 import type { FetchLike } from "../../shared/slack/client";
-import type { OpsAlert, OpsAlertOutcome } from "../../server/lib/ops-alerts";
 import {
   fixtureWeekRows,
   runWeek,
@@ -153,7 +152,6 @@ function fakeSlack(scopes: string | null = WEEK_BOT_SCOPES.join(",")): {
 
 function harness(rows: QotdRow[], scopes?: string | null) {
   const slack = fakeSlack(scopes);
-  const alerts: OpsAlert[] = [];
   const logs: string[] = [];
   const renderer = fakeRenderer();
   const deps = {
@@ -164,14 +162,10 @@ function harness(rows: QotdRow[], scopes?: string | null) {
       fetchImpl: slack.fetch,
       wait: { timeoutMs: 0, intervalMs: 0, sleep: async () => undefined },
     },
-    alert: async (a: OpsAlert): Promise<OpsAlertOutcome> => {
-      alerts.push(a);
-      return { slack: "sent", email: "sent" };
-    },
     runUrl: null,
     log: { out: (l: string) => logs.push(l), err: (l: string) => logs.push(l) },
   };
-  return { deps, slack, alerts, logs, renderer };
+  return { deps, slack, logs, renderer };
 }
 
 describe("the week's dates and the posting time", () => {
@@ -191,10 +185,9 @@ describe("the week's dates and the posting time", () => {
 describe("a fixture week builds 7 day replies plus the prompt", () => {
   it("posts the header, one reply per day with its three named slides and caption blocks, then the prompt", async () => {
     const rows = fixtureWeekRows(realRows(), MONDAY);
-    const { deps, slack, alerts, logs, renderer } = harness(rows);
+    const { deps, slack, logs, renderer } = harness(rows);
     const outcome = await runWeek(MONDAY, deps);
     expect(outcome.status).toBe("posted");
-    expect(alerts).toHaveLength(0);
     expect(renderer.closed).toBe(true);
 
     // The scope check comes before anything is posted.
@@ -293,45 +286,79 @@ describe("a fixture week builds 7 day replies plus the prompt", () => {
 });
 
 describe("a fixture week with one missing qotd_schedule row posts nothing and alerts", () => {
+  /** The only Slack call: one top-level #social message, no thread, no file. */
+  function expectOnlyAlert(calls: Call[], text: string): void {
+    expect(calls.map((c) => c.method)).toEqual(["chat.postMessage"]);
+    expect(calls[0]?.json?.text).toBe(text);
+    expect(calls[0]?.json?.channel).toBe(CHANNEL);
+    expect(calls[0]?.json?.thread_ts).toBeUndefined();
+  }
+
   it.each(WEEK_DATES)(
-    "%s missing: no Slack call at all, one ops alert naming the day",
+    "%s missing: no thread, no slides, one #social message naming the day",
     async (gone) => {
       const rows = fixtureWeekRows(realRows(), MONDAY).filter(
         (r) => r.qotd_date !== gone,
       );
-      const { deps, slack, alerts, renderer } = harness(rows);
+      const { deps, slack, renderer } = harness(rows);
       const outcome = await runWeek(MONDAY, deps);
       expect(outcome).toEqual({
         status: "incomplete",
         week: "2026-W50",
         missing: [gone],
       });
-      expect(slack.calls).toHaveLength(0);
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0]?.condition).toBe("qotd_social_week_incomplete");
-      expect(alerts[0]?.title).toBe(
-        "QOTD week 2026-W50 not posted: 1 day(s) have no scheduled question",
+      expectOnlyAlert(
+        slack.calls,
+        `QOTD week 2026-W50 not posted: no qotd_schedule row for ${gone}.`,
       );
-      expect(alerts[0]?.lines.join("\n")).toContain(gone);
       expect(renderer.closed).toBe(true);
     },
   );
+
+  it("several days missing: every date in one message, in order", async () => {
+    const gone = ["2026-12-08", "2026-12-12"];
+    const rows = fixtureWeekRows(realRows(), MONDAY).filter(
+      (r) => !gone.includes(r.qotd_date),
+    );
+    const { deps, slack } = harness(rows);
+    expect((await runWeek(MONDAY, deps)).status).toBe("incomplete");
+    expectOnlyAlert(
+      slack.calls,
+      "QOTD week 2026-W50 not posted: no qotd_schedule row for 2026-12-08, 2026-12-12.",
+    );
+  });
 
   it("the Monday after is required too (Sunday's leak check), and alerts the same way", async () => {
     const rows = fixtureWeekRows(realRows(), MONDAY).filter(
       (r) => r.qotd_date !== "2026-12-14",
     );
-    const { deps, slack, alerts, renderer } = harness(rows);
+    const { deps, slack, renderer } = harness(rows);
     expect((await runWeek(MONDAY, deps)).status).toBe("incomplete");
-    expect(slack.calls).toHaveLength(0);
-    expect(alerts).toHaveLength(1);
+    expectOnlyAlert(
+      slack.calls,
+      "QOTD week 2026-W50 not posted: no qotd_schedule row for 2026-12-14.",
+    );
     expect(renderer.closed).toBe(true);
+  });
+
+  it("a dry run posts nothing and prints the message", async () => {
+    const rows = fixtureWeekRows(realRows(), MONDAY).filter(
+      (r) => r.qotd_date !== "2026-12-09",
+    );
+    const { deps, slack, logs } = harness(rows);
+    expect((await runWeek(MONDAY, { ...deps, slack: null })).status).toBe(
+      "incomplete",
+    );
+    expect(slack.calls).toHaveLength(0);
+    expect(logs.join("\n")).toContain(
+      "QOTD week 2026-W50 not posted: no qotd_schedule row for 2026-12-09.",
+    );
   });
 });
 
 describe("the bot token's scopes are checked before anything is posted", () => {
   it("no files:write: stops, names the scope, posts nothing", async () => {
-    const { deps, slack, alerts, logs, renderer } = harness(
+    const { deps, slack, logs, renderer } = harness(
       fixtureWeekRows(realRows(), MONDAY),
       "chat:write,files:read",
     );
@@ -342,7 +369,6 @@ describe("the bot token's scopes are checked before anything is posted", () => {
       scopes: ["files:write"],
     });
     expect(slack.calls.map((c) => c.method)).toEqual(["auth.test"]);
-    expect(alerts).toHaveLength(0);
     expect(logs.join("\n")).toContain("lacks files:write");
     expect(renderer.closed).toBe(true);
   });
@@ -387,6 +413,19 @@ describe("the weekly workflow (this repository is public)", () => {
     expect(withSecrets[0]?.if).toBe(
       "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
     );
+    // No new secrets (Karl, 2026-12-01, #1545): the missing-day alert uses the bot token.
+    for (const gone of [
+      "SLACK_ALERTS_WEBHOOK_URL",
+      "OPS_ALERT_EMAIL",
+      "RESEND_API_KEY",
+      "NOTIFICATION_FROM_EMAIL",
+    ])
+      expect(wf).not.toContain(gone);
+    expect([...new Set(wf.match(/secrets\.[A-Z_]+/g))].sort()).toEqual([
+      "secrets.SLACK_BOT_TOKEN",
+      "secrets.SUPABASE_SERVICE_ROLE_KEY",
+      "secrets.SUPABASE_URL",
+    ]);
     const dry = steps.find(
       (s) => s.name === "Weekly post (dry run on the fixture)",
     );

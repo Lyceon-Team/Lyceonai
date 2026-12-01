@@ -6,8 +6,10 @@
  *       week <YYYY-Www> ready"; one thread reply per day with its carousel slides as files
  *       (files.uploadV2: the external upload) named <YYYY-MM-DD>_QOTD_slide-<n>.png plus the
  *       nightly's caption blocks; stop and name the scope if the bot token lacks files:write; any
- *       day with no qotd_schedule row: post nothing and send an ops alert; last reply the
- *       scheduling prompt in one code block. Karl's rulings 2026-12-01 (in session): next week's
+ *       day with no qotd_schedule row: post nothing and send an alert; last reply the
+ *       scheduling prompt in one code block. Karl, 2026-12-01 (#1545): the alert is one #social
+ *       message with the existing bot token, "QOTD week <YYYY-Www> not posted: no qotd_schedule
+ *       row for <dates>.", no new secrets and no sendOpsAlert. Karl's rulings 2026-12-01 (in session): next week's
  *       rows, answers included, are read with the service role and the slides uploaded to #social
  *       ahead of time ("Approve DB read + Slack"); each day is scheduled 04:52 UTC the next day,
  *       shown in US Eastern]
@@ -17,15 +19,14 @@
  *   pnpm exec tsx scripts/qotd-social/weekly.ts [--week YYYY-Www] [--dry-run] [--out DIR]
  *     [--fixture tests/fixtures/qotd/rows.json]
  *   env (not with --fixture): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (the read);
- *   SLACK_BOT_TOKEN, SLACK_CHANNEL_ID (the post; not with --dry-run); SLACK_ALERTS_WEBHOOK_URL,
- *   OPS_ALERT_EMAIL and the Resend sender (RESEND_API_KEY, NOTIFICATION_FROM_EMAIL) for the alert.
+ *   SLACK_BOT_TOKEN, SLACK_CHANNEL_ID (the post and the missing-day alert; not with --dry-run).
  *
  * plain English, in order:
  *   1. The week: --week, or the Monday after today's QOTD day (a Thursday run: 4 days on).
  *   2. Rows: qotd_social_week(Monday, the Monday after) (service role). The seven days AND the
  *      next Monday must each have one (Sunday's carousel goes out once that Monday is live, and
- *      the leak check compares against it). Any missing: NOTHING is posted, one ops alert
- *      (qotd_social_week_incomplete, via the one sendOpsAlert), exit 1.
+ *      the leak check compares against it). Any missing: no carousel, no thread; ONE #social
+ *      message, "QOTD week <YYYY-Www> not posted: no qotd_schedule row for <dates>.", exit 1.
  *   3. Each day D through the nightly's own steps: buildTiktokCarousel (D's answer slide),
  *      renderTiktok (Chromium, TikTok's safe area), tiktokDecision with D+1 as "today" (the
  *      caption and keywords, the banned-phrase and outcome guards, and the leak check that no
@@ -39,7 +40,7 @@
  *   THIS REPOSITORY IS PUBLIC: its Actions logs are world-readable, so logs carry dates, counts
  *   and Slack error codes only. A check's detail can name a future answer: it goes to #social
  *   (ruled), never to the log. Nothing here writes a production slide as a run artifact.
- *   --dry-run: every read, render and check, nothing sent, no alert sent (it is printed); with
+ *   --dry-run: every read, render and check, nothing sent (the alert is printed instead); with
  *   --out the slides, the replies and the prompt are written there (pull requests: the fixture).
  *   Not idempotent, like the nightly (ruled acceptable 2026-10-10): a re-run posts the week again.
  */
@@ -90,7 +91,6 @@ import {
   type ShareWait,
   type SlackConfig,
 } from "../../shared/slack/client";
-import type { OpsAlert, OpsAlertOutcome } from "../../server/lib/ops-alerts";
 import { slackFailureMessage, actionsRunUrl } from "./post-to-slack";
 import {
   loadCardModule,
@@ -132,8 +132,6 @@ export type WeekDeps = {
   renderer: WeekRenderer;
   /** Null in a dry run. */
   slack: { config: SlackConfig; fetchImpl: FetchLike; wait: ShareWait } | null;
-  /** The one ops-alert path (server/lib/ops-alerts.ts sendOpsAlert); null in a dry run. */
-  alert: ((alert: OpsAlert) => Promise<OpsAlertOutcome>) | null;
   runUrl: string | null;
   log: Log;
 };
@@ -148,20 +146,15 @@ export type WeekOutcome =
   | { status: "refused"; week: string; problems: string[] }
   | { status: "missing_scope"; week: string; scopes: string[] };
 
-/** The ops alert for an incomplete week: dates only, no content. */
-export function incompleteWeekAlert(
+/**
+ * The #social message for an incomplete week (Karl, 2026-12-01, #1545): dates only, no content.
+ * It is the only thing posted for that week.
+ */
+export function incompleteWeekMessage(
   week: string,
   missing: readonly string[],
-): OpsAlert {
-  return {
-    condition: "qotd_social_week_incomplete",
-    title: `QOTD week ${week} not posted: ${missing.length} day(s) have no scheduled question`,
-    lines: [
-      `Missing: ${missing.join(", ")} (no qotd_schedule row, or its question is no longer published).`,
-      "Nothing was posted to #social.",
-      "Fix the schedule (the daily QOTD schedule job fills 11 days ahead), then re-run the 'QOTD social weekly' workflow with this week.",
-    ],
-  };
+): string {
+  return `QOTD week ${week} not posted: no qotd_schedule row for ${missing.join(", ")}.`;
 }
 
 /** Build and check one day D, with D+1 as the day the post goes out on. */
@@ -260,14 +253,16 @@ async function runWeekInner(
     deps.log.err(
       `qotd-week: ${week}: NOT POSTED, ${missing.length} day(s) unscheduled: ${missing.join(", ")}`,
     );
-    const alert = incompleteWeekAlert(week, missing);
-    if (deps.alert) {
-      const outcome = await deps.alert(alert);
-      deps.log.out(
-        `qotd-week: ops alert: slack ${outcome.slack}, email ${outcome.email}`,
+    const message = incompleteWeekMessage(week, missing);
+    if (deps.slack) {
+      const ts = await postMessage(
+        deps.slack.config,
+        message,
+        deps.slack.fetchImpl,
       );
+      deps.log.out(`qotd-week: ${week}: missing-day alert posted (${ts})`);
     } else {
-      deps.log.out(`qotd-week: dry run: would send ops alert "${alert.title}"`);
+      deps.log.out(`qotd-week: dry run: would post "${message}"`);
     }
     return { status: "incomplete", week, missing };
   }
@@ -454,7 +449,6 @@ export async function main(
   }
 
   let slack: WeekDeps["slack"] = null;
-  let alert: WeekDeps["alert"] = null;
   if (!dryRun) {
     const config = slackConfig(env);
     if (!config.ok) {
@@ -466,28 +460,6 @@ export async function main(
       fetchImpl: (u, i) => fetch(u, i),
       wait: DEFAULT_SHARE_WAIT,
     };
-    const url = env.SUPABASE_URL;
-    const key = env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) {
-      log.err(
-        "qotd-week: refused: the ops alert needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
-      );
-      return 2;
-    }
-    // Loaded only for a real run: the alert path pulls in the server's email transport.
-    const { sendOpsAlert } = await import("../../server/lib/ops-alerts");
-    const { defaultEmailTransport } =
-      await import("../../server/lib/notifications/transport");
-    const db = createClient(url, key, { auth: { persistSession: false } });
-    alert = (a) =>
-      sendOpsAlert(a, {
-        db,
-        now: new Date(),
-        slackWebhookUrl: env.SLACK_ALERTS_WEBHOOK_URL || undefined,
-        emailTo: env.OPS_ALERT_EMAIL || undefined,
-        transport: defaultEmailTransport(),
-        fetchImpl: fetch,
-      });
   }
 
   const out = arg(argv, "--out");
@@ -499,7 +471,6 @@ export async function main(
       loadRows,
       renderer: await chromiumRenderer(workDir),
       slack,
-      alert,
       runUrl: actionsRunUrl(env),
       log,
     });

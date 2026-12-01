@@ -2,7 +2,8 @@
 --
 -- @spec [Owner brief "QOTD social output" (Karl, 2026-12-01): "Replace the nightly #social QOTD
 --   post with one weekly post, sent Thursday, covering next Mon-Sun ... If any day in that week
---   has no qotd_schedule row yet, post nothing and send an ops alert"; Karl's ruling 2026-12-01
+--   has no qotd_schedule row yet, post nothing and send an ops alert"; Karl on #1545 2026-12-01: that
+--   alert is a #social message with the existing bot token, no new secrets; Karl's ruling 2026-12-01
 --   (in session): "Approve DB read + Slack" (next week's slides, answer slide included, are read
 --   with the service role and uploaded to #social before those days go live), superseding for
 --   this job the 2026-10-07 "public payload only, no question content to any third party"]
@@ -16,8 +17,8 @@
 --      can never serve as a bulk export of the schedule. A scheduled day whose question is no
 --      longer published (or is flagged) is left out, exactly as qotd_question_for leaves it out;
 --      the weekly job treats a left-out day as missing and alerts.
---   2. The ops-alert ledger accepts one more condition, qotd_social_week_incomplete. It is NOT
---      added to qotd_recovery_due's list: the weekly post has no recovery message.
+--   (A missing day is reported by the weekly job itself as one #social message with the existing
+--   bot token: no ops-alert condition is added. Karl, 2026-12-01, #1545.)
 -- Grants: EXECUTE to service_role only (Coding Standards §6.1).
 -- Mutations: none target an existing function body; qotd_social_week is new.
 --
@@ -25,11 +26,6 @@
 --
 -- rollback (in this order):
 --   DROP FUNCTION IF EXISTS public.qotd_social_week(date, date);
---   DELETE FROM public.ops_alert_deliveries WHERE condition = 'qotd_social_week_incomplete';
---   ALTER TABLE public.ops_alert_deliveries DROP CONSTRAINT ops_alert_deliveries_condition_check;
---   ALTER TABLE public.ops_alert_deliveries ADD CONSTRAINT ops_alert_deliveries_condition_check
---     CHECK (condition IN ('qotd_schedule_failed', 'qotd_horizon_low', 'qotd_no_question_today',
---       'qotd_recovered', 'ops_test', 'ops_slack_unconfigured', 'ops_email_unconfigured'));
 -- ============================================================================
 
 BEGIN;
@@ -80,19 +76,5 @@ $fn$;
 
 REVOKE ALL ON FUNCTION public.qotd_social_week(date, date) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.qotd_social_week(date, date) TO service_role;
-
-ALTER TABLE public.ops_alert_deliveries
-  DROP CONSTRAINT IF EXISTS ops_alert_deliveries_condition_check;
-ALTER TABLE public.ops_alert_deliveries
-  ADD CONSTRAINT ops_alert_deliveries_condition_check CHECK (condition IN (
-    'qotd_schedule_failed',
-    'qotd_horizon_low',
-    'qotd_no_question_today',
-    'qotd_recovered',
-    'qotd_social_week_incomplete',
-    'ops_test',
-    'ops_slack_unconfigured',
-    'ops_email_unconfigured'
-  ));
 
 COMMIT;

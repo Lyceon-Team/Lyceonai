@@ -38,16 +38,15 @@ slides as a run artifact and logs dates and counts only.
 
 | What happened | What you see | What to do |
 |---|---|---|
-| A day of next week (or the Monday after it) has no scheduled question | Nothing in `#social`; an ops alert (Slack webhook + email) "QOTD week … not posted"; the run fails | Fix the schedule (the daily schedule job fills 11 days ahead: `QOTD_DAYS_AHEAD`), then run the workflow by hand with that week |
+| A day of next week (or the Monday after it) has no scheduled question | No thread; ONE `#social` message: "QOTD week <YYYY-Www> not posted: no qotd_schedule row for <dates>."; the run fails | Fix the schedule (the daily schedule job fills 11 days ahead: `QOTD_DAYS_AHEAD`), then run the workflow by hand with that week |
 | The bot token lacks `files:write` (or `chat:write`, `files:read`) | Nothing in `#social`; the run fails, its log naming the scope | Add the scope under the Slack app's **OAuth & Permissions → Bot Token Scopes**, reinstall the app, re-run |
 | A day fails a check (does not fit, leak check, copy guard) | One "QOTD week … NOT posted" notice in `#social` with the reasons; the run fails | Fix the cause (or the question), re-run by hand |
 
 Re-running a week posts it again (nothing records that it was posted), as with the nightly.
 
-**Setup (Karl, once):** repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (already
-used by the worked examples), `SLACK_BOT_TOKEN` (already set), and for the ops alert
-`SLACK_ALERTS_WEBHOOK_URL`, `OPS_ALERT_EMAIL`, `RESEND_API_KEY` and `NOTIFICATION_FROM_EMAIL` (the
-server's values). Apply `supabase/migrations/20261213000000_qotd_social_week.sql` before the first
+**Setup (Karl, once):** no new secrets (Karl, 2026-12-01, #1545). The workflow uses
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (already used by the worked examples) and
+`SLACK_BOT_TOKEN` (already set); the missing-day alert goes through the same bot. Apply `supabase/migrations/20261213000000_qotd_social_week.sql` before the first
 Thursday run.
 
 The rest of this runbook describes the per-day workflow, which now runs only when started by hand.
