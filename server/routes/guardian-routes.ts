@@ -9,11 +9,15 @@ import { sendNotFound } from "../middleware/subject-resolver";
 import { requireGuardianRole } from "../middleware/guardian-role";
 import { supabaseServer } from "../../apps/api/src/lib/supabase-server";
 import { logger } from "../logger";
+import { emitGuardianLinkedFromShare } from "../lib/analytics/parent-share-events";
 import { EntitlementService } from "../services/entitlement-service";
 import { getEntitlementForProfile } from "../lib/account";
 import { resolveEntitlementDisplay } from "../lib/entitlement-display";
 import { guardianLinkCodeEntryRateLimit } from "../middleware/guardian-link-rate-limit";
-import { checkGuardianIsAdult, type GuardianAgeCheck } from "../lib/guardian-age";
+import {
+  checkGuardianIsAdult,
+  type GuardianAgeCheck,
+} from "../lib/guardian-age";
 
 /**
  * ONE code for every refusal a redemption can give: malformed, expired, already used, never
@@ -543,6 +547,12 @@ router.post(
       await dispatchQueuedMessages({
         eventId: notificationEventId("guardian_linked", link.id),
       });
+
+      // Owner brief 2026-11-30 ("Show my parent"): attribution only, after the link exists.
+      // `from` decides nothing about the link; it only selects this event. Never throws.
+      if (parsed.data.from === "student_share") {
+        await emitGuardianLinkedFromShare(guardianId, requestId);
+      }
 
       return res.status(201).json({
         data: { link_id: link.id, student_profile_id: studentProfileId },

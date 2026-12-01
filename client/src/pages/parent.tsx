@@ -28,6 +28,7 @@
  * list ever runs out of future dates, the line is left out rather than showing a past date.
  * The yearly saving is rounded down and is left out when it cannot be computed from live prices.
  */
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import PublicLayout from "@/components/layout/PublicLayout";
@@ -35,6 +36,11 @@ import { HomeNav } from "@/components/marketing/HomeNav";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { FREE_DAILY_PRACTICE_QUESTIONS } from "@/lib/free-tier";
 import { GUARDIAN_SIGNUP_HREF } from "@/lib/marketing-links";
+import {
+  guardianShareReturnPath,
+  parentShareAuthHrefs,
+  parentShareCodeFromSearch,
+} from "@lyceon/shared/parent-share";
 import {
   formatPlanAmount,
   getPublicPlanPrices,
@@ -301,9 +307,34 @@ function PlanPrices(): JSX.Element | null {
   );
 }
 
+/**
+ * The address bar's query string, read AFTER hydration. The page is prerendered without one, so
+ * the first client render must match the HTML (React keeps a server attribute it disagrees with
+ * rather than patching it); `useSyncExternalStore` renders the server snapshot during hydration
+ * and the real one straight after.
+ */
+const noSubscription = (): (() => void) => () => undefined;
+function useLocationSearch(): string {
+  return useSyncExternalStore(
+    noSubscription,
+    () => window.location.search,
+    () => "",
+  );
+}
+
 export default function ParentPage(): JSX.Element {
   const { isAuthenticated, isGuardian } = useSupabaseAuth();
-  const homeHref = isGuardian ? "/guardian" : "/dashboard";
+  // Owner brief 2026-11-30: a student's share link (`/parent?code=…`) carries the code into
+  // sign-up, sign-in and, for a guardian already signed in, home. Nothing is looked up here.
+  const sharedCode = parentShareCodeFromSearch(useLocationSearch());
+  const shareHrefs =
+    sharedCode === null ? null : parentShareAuthHrefs(sharedCode);
+  const signUpHref = shareHrefs?.signUp ?? GUARDIAN_SIGNUP_HREF;
+  const homeHref = isGuardian
+    ? sharedCode === null
+      ? "/guardian"
+      : guardianShareReturnPath(sharedCode)
+    : "/dashboard";
 
   return (
     <PublicLayout
@@ -313,7 +344,8 @@ export default function ParentPage(): JSX.Element {
           isAuthenticated={isAuthenticated}
           homeHref={homeHref}
           sectionLinks={[]}
-          signUp={{ href: GUARDIAN_SIGNUP_HREF, label: "Sign up" }}
+          signUp={{ href: signUpHref, label: "Sign up" }}
+          {...(shareHrefs === null ? {} : { signInHref: shareHrefs.signIn })}
         />
       }
       footerTone="navy"
@@ -335,7 +367,7 @@ export default function ParentPage(): JSX.Element {
                 </p>
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
                   <Link
-                    href={GUARDIAN_SIGNUP_HREF}
+                    href={signUpHref}
                     className={PRIMARY_BUTTON}
                     data-testid="parent-hero-sign-up"
                   >
@@ -519,7 +551,7 @@ export default function ParentPage(): JSX.Element {
               they join.
             </p>
             <Link
-              href={GUARDIAN_SIGNUP_HREF}
+              href={signUpHref}
               className={PRIMARY_BUTTON}
               data-testid="parent-final-sign-up"
             >

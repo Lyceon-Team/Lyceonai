@@ -45,8 +45,10 @@ describe("guardian link-code wiring (SCL-080)", () => {
     const code = src
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
+    // Since 2026-11-30 the body may also carry `from` (attribution only, "Show my parent"), so
+    // the object is matched from its opening brace through the acceptance, not to its close.
     expect(code).toMatch(
-      /link\/redeem[^;]*JSON\.stringify\(\{ code, acceptParentGuardianTerms: true \}\)/s,
+      /link\/redeem[^;]*JSON\.stringify\(\{\s*code,\s*acceptParentGuardianTerms: true,/s,
     );
   });
 
@@ -76,9 +78,15 @@ describe("guardian link-code wiring (SCL-080)", () => {
   /** The student's half names the same endpoints, from the shared helpers. */
   it("the student panel uses the shared URL helpers, not a hand-built path", () => {
     const src = read("client/src/components/student/StudentLinkCodePanel.tsx");
-    expect(src).toContain("studentLinkCodeUrl");
+    // Since 2026-11-30 the code is read through the one shared hook (also used by the
+    // Invite-a-parent card), and that hook is where the read's URL helper lives.
+    const hook = read("client/src/hooks/useStudentLinkCode.ts");
+    expect(src).toContain("useStudentLinkCode(studentId)");
+    expect(hook).toContain("studentLinkCodeUrl(studentId)");
     expect(src).toContain("studentLinkCodeRegenerateUrl");
-    expect(src).not.toMatch(/`\/api\/students\/\$\{/);
+    for (const file of [src, hook]) {
+      expect(file).not.toMatch(/`\/api\/students\/\$\{/);
+    }
   });
 
   /**

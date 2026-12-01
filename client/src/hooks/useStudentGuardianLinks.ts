@@ -59,3 +59,11 @@ export function useGuardianNotified(studentId: string | null): boolean {
   });
   return links.data?.guardian_notified === true;
 }
+
+/** The student's active guardian links (identity only). Shared with the Invite-a-parent card. */
+export function useStudentGuardianLinks(studentId: string) {
+  return useQuery({
+    queryKey: studentGuardianLinksQueryKey(studentId),
+    queryFn: () => readStudentGuardianLinks(studentId),
+  });
+}

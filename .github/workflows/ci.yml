@@ -1219,6 +1219,7 @@ jobs:
             tests/ci/guardian-revoke-party.pg.ci.test.ts \
             tests/ci/guardian-code-not-burned.pg.ci.test.ts \
             tests/ci/guardian-denial-sweep.pg.ci.test.ts \
+            tests/ci/parent-share.pg.ci.test.ts \
             tests/ci/guardian-invites.pg.ci.test.ts \
             tests/ci/guardian-invite-card.pg.ci.test.ts \
             tests/ci/worked-examples-admit.pg.ci.test.ts \
@@ -1310,6 +1311,7 @@ jobs:
             --file tests/ci/guardian-revoke-party.pg.ci.test.ts \
             --file tests/ci/guardian-code-not-burned.pg.ci.test.ts \
             --file tests/ci/guardian-denial-sweep.pg.ci.test.ts \
+            --file tests/ci/parent-share.pg.ci.test.ts \
             --file tests/ci/guardian-invites.pg.ci.test.ts \
             --file tests/ci/guardian-invite-card.pg.ci.test.ts \
             --file tests/ci/worked-examples-admit.pg.ci.test.ts \

@@ -20,9 +20,9 @@ import { StudentGuardiansPanel } from "@/components/student/StudentGuardiansPane
 import { StudentLinkCodePanel } from "@/components/student/StudentLinkCodePanel";
 import { SectionHeading } from "./settings-ui";
 
-/** OQ-38, owner ruling (Karl) 2026-10-02, verbatim. */
-export const GUARDIAN_VISIBILITY_SENTENCE =
-  "A guardian can see your progress: mastery, test scores, your study plan and your projected score. They never see your answers or your conversations with LISA.";
+/** OQ-38, owner ruling (Karl) 2026-10-02, verbatim; one definition, in the copy module. */
+import { GUARDIAN_VISIBILITY_SENTENCE } from "@/lib/guardian-visibility-copy";
+export { GUARDIAN_VISIBILITY_SENTENCE };
 
 export function LinkSection({ studentId }: { studentId: string }): JSX.Element {
   const headingId = useId();

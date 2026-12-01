@@ -908,6 +908,18 @@ jobs:
           PGPASSWORD: postgres
         run: bash scripts/ci/notification-quiet-hours.mutations.sh
 
+      # Owner brief "Show my parent" (Karl, 2026-11-30), Proof: remove the auto-link and a named
+      # test goes red. Five plants, each on one link of the chain from the shared code to the
+      # guardian's link step.
+      - name: Parent share link mutations (planted defects must fail)
+        if: matrix.group == 'qotd'
+        env:
+          PGHOST: localhost
+          PGPORT: "5433"
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash scripts/ci/parent-share.mutations.sh
+
       # A gate that has stopped biting is indistinguishable from a passing one, so the
       # placement gates are planted rather than trusted. Each case builds its own
       # throwaway database, because the pipeline is not idempotent.
