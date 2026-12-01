@@ -66,4 +66,8 @@ export type PromptArtifact = {
   /** Owner brief 2026-11-22: a worked step on a Reading & Writing item before submission works
    * from the passage and the question only, never an answer choice. Absent (v1–v6): unchanged. */
   readonly rwWorkedStepRule?: true;
+  /** G1-2 (Karl, 2026-11-30): the state blocks carry the [TEACHING NOTES] data block when the
+   * request carries curriculum_notes, and the rules say how to use them. Absent (v1–v7): the
+   * field is ignored, output unchanged. */
+  readonly curriculumNotesBlock?: true;
 };

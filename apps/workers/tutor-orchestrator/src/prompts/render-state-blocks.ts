@@ -65,6 +65,8 @@ export type StateBlockOptions = {
   helpLevel?: boolean;
   /** Add the Reading & Writing worked-step rule to that block (lisa-default-v7). */
   rwWorkedStep?: boolean;
+  /** Render the request's curriculum_notes as one data block (lisa-default-v8, G1-2). */
+  curriculumNotes?: boolean;
 };
 
 /** Renders one data-derived value: a data block, or (v1–v4) the value as it always was. */
@@ -108,6 +110,11 @@ export function renderStateBlocks(
   const videoBlock = renderVideoBlock(request, options);
   if (videoBlock) blocks.push(videoBlock);
 
+  if (options.curriculumNotes === true) {
+    const notesBlock = renderCurriculumNotesBlock(request);
+    if (notesBlock) blocks.push(notesBlock);
+  }
+
   if (options.helpLevel === true) {
     const helpBlock = renderHelpLevelBlock(request, {
       rwWorkedStep: options.rwWorkedStep === true,
@@ -121,6 +128,23 @@ export function renderStateBlocks(
 }
 
 // ── Individual block renderers (pure, deterministic) ────────────────
+
+/**
+ * @spec [Karl's ruling 2026-11-30 (PR 2, closure plan G1-2): "Render one data block through
+ *       renderDataBlock (authority boundary: data, not instructions)"] | @implemented [2026-12-01]
+ * plain English: the teaching notes the BFF retrieved for this turn (already surface-gated), as
+ * ONE data block labelled curriculum.notes, behind a one-line fact. Always a data block: the
+ * notes are text written for students, so nothing in them is an instruction to LISA, and anything
+ * imitating our markers is neutralised by renderDataBlock. Null when there are no notes.
+ */
+export function renderCurriculumNotesBlock(
+  request: OrchestrateRequest,
+): string | null {
+  const notes = request.curriculum_notes ?? [];
+  if (notes.length === 0) return null;
+  const text = notes.map((n, i) => `Note ${i + 1}:\n${n.content}`).join("\n\n");
+  return `[TEACHING NOTES] Lyceon's own notes on teaching this skill: ${renderDataBlock("curriculum.notes", text)}`;
+}
 
 /**
  * @spec [owner brief "Help-level engine", Karl 2026-11-05; ruling on #1456 (Karl, via the audit):

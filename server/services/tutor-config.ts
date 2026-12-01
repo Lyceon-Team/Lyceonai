@@ -146,6 +146,15 @@ const tutorConfigKeySchemas = {
     schema: z.boolean(),
     default: false,
   },
+  // @spec [Karl's ruling 2026-11-30 (PR 2, closure plan G1-2)] | @implemented [2026-12-01] |
+  // plain English: the runtime reader of curriculum_chunks (tutor-curriculum-notes.ts). Off: no
+  // read, no embedding, no notes on the wire. OFF BY DEFAULT; no row is seeded, the default
+  // serves. Karl turns it on with an UPSERT of this key to true. Only lisa-default-v8 renders
+  // the notes, so turning it on changes nothing for a version that does not opt in.
+  tutor_curriculum_notes_enabled: {
+    schema: z.boolean(),
+    default: false,
+  },
 } as const;
 
 type TutorConfigKey = keyof typeof tutorConfigKeySchemas;

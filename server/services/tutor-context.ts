@@ -56,6 +56,7 @@ import type {
   QuestionContent,
 } from "../../apps/workers/tutor-orchestrator/src/lib/_tutor-orchestrator-wire.generated";
 import { getMemorySummaries, getStructuredFields } from "./tutor-memory";
+import { resolveCurriculumNotes } from "./tutor-curriculum-notes";
 import { TutorConfig } from "./tutor-config";
 import type { QuestionSection } from "../../packages/shared/src/tutor-guided-choices";
 import {
@@ -1528,21 +1529,38 @@ export async function resolveFullEnvelope(
   );
 
   // ── Step 2: Parallel resolution of remaining subsections ───────────
-  const [learningContext, memorySummaries, structuredFields, questionContent] =
-    await Promise.all([
-      resolveLearningContext(params.studentId, resolvedScope, {
-        conversationId: params.conversationId,
-        asOf: params.frictionAsOf ?? null,
+  const questionContentRead = resolveQuestionContent(
+    params.studentId,
+    resolvedScope,
+    params.isPostSubmit,
+    params.sourceSurface,
+  );
+  const [
+    learningContext,
+    memorySummaries,
+    structuredFields,
+    questionContent,
+    curriculumNotes,
+  ] = await Promise.all([
+    resolveLearningContext(params.studentId, resolvedScope, {
+      conversationId: params.conversationId,
+      asOf: params.frictionAsOf ?? null,
+    }),
+    resolveMemorySummariesSafe(params.studentId),
+    resolveStructuredFieldsSafe(params.studentId),
+    questionContentRead,
+    // G1-2 (Karl, 2026-11-30): Lyceon's teaching notes for the question's skill, queried with
+    // the stem this envelope already loaded (no second questions read), in parallel with the
+    // rest. Off by default; fails open (no notes) on any error or timeout.
+    questionContentRead.then((content) =>
+      resolveCurriculumNotes({
+        questionRowId: resolvedScope.source_question_row_id,
+        stem: content?.stem ?? null,
+        isPostSubmit: params.isPostSubmit,
+        surface: params.sourceSurface,
       }),
-      resolveMemorySummariesSafe(params.studentId),
-      resolveStructuredFieldsSafe(params.studentId),
-      resolveQuestionContent(
-        params.studentId,
-        resolvedScope,
-        params.isPostSubmit,
-        params.sourceSurface,
-      ),
-    ]);
+    ),
+  ]);
 
   // ── Step 3: Policy assignment (deterministic default) ──────────────
   const policyAssignment = resolveDefaultPolicy(
@@ -1589,6 +1607,11 @@ export async function resolveFullEnvelope(
       TutorConfig.get("model_armor_input_template_id") || null,
     model_armor_output_template_id:
       TutorConfig.get("model_armor_output_template_id") || null,
+    // Teaching notes (G1-2): only when the reader found some. Absent otherwise, so a request
+    // with the reader off is byte-identical to one built before it existed.
+    ...(curriculumNotes.notes.length > 0
+      ? { curriculum_notes: curriculumNotes.notes }
+      : {}),
   };
 
   // ── Step 5: Belt-and-suspenders final validation ───────────────────
@@ -1633,6 +1656,8 @@ export async function resolveFullEnvelope(
         structuredFields.last_struggled_skill !== null ||
         structuredFields.last_mastered_skill !== null,
       hasQuestionContent: questionContent !== null,
+      curriculumNotes: curriculumNotes.notes.length,
+      curriculumNotesOutcome: curriculumNotes.outcome,
     },
   );
 
