@@ -353,6 +353,7 @@ const FAILURE_MAX_LINE = 300;
 export function slackFailureMessage(
   reasons: readonly string[],
   runUrl: string | null,
+  title = "*QOTD social run FAILED* (today's posts are missing or incomplete)",
 ): string {
   const lines = reasons
     .map((r) => r.trimEnd())
@@ -362,7 +363,7 @@ export function slackFailureMessage(
       r.length > FAILURE_MAX_LINE ? `${r.slice(0, FAILURE_MAX_LINE)}…` : r,
     );
   return [
-    "*QOTD social run FAILED* (today's posts are missing or incomplete)",
+    title,
     "```",
     escapeMrkdwn(
       lines.length > 0

@@ -38,6 +38,8 @@ export const OPS_ALERT_CONDITIONS = [
   "qotd_horizon_low",
   "qotd_no_question_today",
   "qotd_recovered",
+  // The weekly #social QOTD post found a day of next week unscheduled (Karl, 2026-12-01).
+  "qotd_social_week_incomplete",
   "ops_test",
 ] as const;
 export type OpsAlertCondition = (typeof OPS_ALERT_CONDITIONS)[number];

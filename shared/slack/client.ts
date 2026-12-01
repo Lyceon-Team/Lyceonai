@@ -108,7 +108,13 @@ export type FetchLike = (
     headers?: Record<string, string>;
     body?: string | Uint8Array;
   },
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+  /** Response headers; real fetch has them (auth.test's x-oauth-scopes is read from here). */
+  headers?: { get(name: string): string | null };
+}>;
 
 /**
  * A failed Slack call. `code` is safe to log: Slack's own error code (`not_in_channel`,
@@ -229,6 +235,7 @@ async function uploadAndComplete(
   files: readonly SlackUpload[],
   initialComment: string,
   fetchImpl: FetchLike,
+  threadTs?: string,
 ): Promise<string[]> {
   const fileIds: { id: string; title: string }[] = [];
   for (const file of files) {
@@ -276,6 +283,7 @@ async function uploadAndComplete(
         files: fileIds,
         channel_id: config.channel,
         initial_comment: initialComment,
+        ...(threadTs ? { thread_ts: threadTs } : {}),
       },
     },
     completeOk,
@@ -339,8 +347,15 @@ export async function shareFilesConfirmed(
   initialComment: string,
   fetchImpl: FetchLike,
   wait: ShareWait = DEFAULT_SHARE_WAIT,
+  threadTs?: string,
 ): Promise<string[]> {
-  const ids = await uploadAndComplete(config, files, initialComment, fetchImpl);
+  const ids = await uploadAndComplete(
+    config,
+    files,
+    initialComment,
+    fetchImpl,
+    threadTs,
+  );
   for (const id of ids) {
     let waited = 0;
     for (;;) {
@@ -367,4 +382,49 @@ export async function shareFilesConfirmed(
     }
   }
   return ids;
+}
+
+const authTestOk = z.object({ ok: z.literal(true) });
+
+/**
+ * The bot scopes the token lacks, from `needed`. Null when Slack did not say which scopes the
+ * token has (no x-oauth-scopes header), so the caller cannot tell and goes on.
+ *
+ * @spec [owner brief "QOTD social output" (Karl, 2026-12-01): "If the bot token lacks
+ *       files:write, stop and tell me the scope to add"] | @implemented [2026-12-01]
+ *
+ * plain English: auth.test is the cheapest authenticated call; Slack answers it with the token's
+ * granted scopes in the `x-oauth-scopes` response header. Checked BEFORE anything is posted, so a
+ * missing scope stops the run with the scope's name rather than half-posting a thread. An invalid
+ * token throws SlackCallError (`invalid_auth`) as any other call does.
+ */
+export async function missingBotScopes(
+  config: SlackConfig,
+  needed: readonly string[],
+  fetchImpl: FetchLike,
+): Promise<string[] | null> {
+  const res = await fetchImpl(`${SLACK_API}/auth.test`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "",
+  });
+  if (!res.ok) {
+    throw new SlackCallError(
+      `auth.test: HTTP ${res.status}`,
+      `http_${res.status}`,
+    );
+  }
+  const payload: unknown = await res.json();
+  if (!authTestOk.safeParse(payload).success) {
+    const bad = slackError.safeParse(payload);
+    const code = bad.success ? bad.data.error : "unexpected_response";
+    throw new SlackCallError(`auth.test: ${code}`, code);
+  }
+  const header = res.headers?.get("x-oauth-scopes") ?? null;
+  if (header === null) return null;
+  const granted = new Set(header.split(",").map((s) => s.trim()));
+  return needed.filter((scope) => !granted.has(scope));
 }
