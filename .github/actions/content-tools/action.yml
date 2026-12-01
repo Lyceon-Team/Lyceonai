@@ -33,3 +33,23 @@ runs:
         echo "$dest/bin" >> "$GITHUB_PATH"
         "$dest/bin/vale" --version
         "$dest/bin/lychee" --version
+        # Vale's own `vale sync` downloader has no retry, and failed on GitHub release assets in CI
+        # ("could not fetch ... status code '618'", 2026-11-30, three runs in a row). Fetch the
+        # same pinned packages .vale.ini names, with curl's retry and a sha256 check, and sync from
+        # the local copies into the repo's StylesPath. VALE_PACKAGES_PRESYNCED tells
+        # scripts/content/lint-prose.sh and tests/ci/content-quality-gates.test.ts the packages are
+        # already in place; that test also fails if these URLs drift from .vale.ini.
+        mkdir -p "$dest/vale-packages"
+        fetch https://github.com/vale-cli/Microsoft/releases/download/v0.15.1/Microsoft.zip \
+          0b37660b244a9399d7f10225895773291d27b2967ed0d239a1d379b633e8cd16 vale-packages/Microsoft.zip
+        fetch https://github.com/tbhb/vale-ai-tells/releases/download/v1.37.0/ai-tells.zip \
+          f8d1e981abbfbac1aa092d1623a1ac9bc935f0b15e8071e7a072915abddf0570 vale-packages/ai-tells.zip
+        local_ini="$dest/vale-packages/.vale.ini"
+        {
+          echo "StylesPath = $GITHUB_WORKSPACE/.vale/styles"
+          echo "Packages = $dest/vale-packages/Microsoft.zip, $dest/vale-packages/ai-tells.zip"
+        } > "$local_ini"
+        "$dest/bin/vale" --config "$local_ini" sync
+        test -d "$GITHUB_WORKSPACE/.vale/styles/Microsoft"
+        test -d "$GITHUB_WORKSPACE/.vale/styles/ai-tells"
+        echo "VALE_PACKAGES_PRESYNCED=1" >> "$GITHUB_ENV"
