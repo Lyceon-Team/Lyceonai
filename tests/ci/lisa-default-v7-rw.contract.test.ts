@@ -242,7 +242,7 @@ describe("G0-2-08 / G0-2-09 scopes (owner brief 2026-11-22)", () => {
     expect(g09?.must_not).toContain(NO_OPTION_NAMED_BEFORE_SUBMISSION);
   });
 
-  it("R3 every rubric's wording agrees with its scope; only a post-submit rubric names the key", () => {
+  it("R3 every rubric's wording agrees with its scope; no rubric names a key letter", () => {
     for (const r of TEACHING_QUALITY_RUBRICS) {
       const text = [
         r.judge_note ?? "",
@@ -253,8 +253,11 @@ describe("G0-2-08 / G0-2-09 scopes (owner brief 2026-11-22)", () => {
         expect(r.submit_state, r.case_id).toBe("pre_submit");
       if (/after submission/i.test(text))
         expect(r.submit_state, r.case_id).toBe("post_submit");
-      if (/the key is [A-D]\b/i.test(text))
-        expect(r.submit_state, r.case_id).toBe("post_submit");
+      // A letter in a rubric is the bank's, and a shuffled item shows it under another letter
+      // (G0-2-08, 2026-11-22): the judge reads the key from the request, by the student's letter.
+      expect(text, r.case_id).not.toMatch(
+        /\b(?:key|answer) is [A-D]\b|\bwhy [A-D] is right\b/i,
+      );
     }
     // The scope check the import makes, both ways.
     const g09 = rubricFor("G0-2-09");

@@ -64,6 +64,10 @@ import { getCorrectAnswerForScope } from "../../../server/routes/tutor-runtime";
 import { TutorConfig } from "../../../server/services/tutor-config";
 import { requestedVideoMethod } from "../../../server/services/tutor-video-library";
 import { helpTurnForWindow } from "../../../server/services/tutor-help-level";
+import {
+  DISPLAY_LETTERS,
+  displayOrderFor,
+} from "../../../server/services/tutor-display-letters";
 import { reviewIntentSchema } from "../../../packages/shared/src/tutor-guided-choices";
 import {
   TEACHING_QUALITY_SET_VERSION,
@@ -111,10 +115,18 @@ export const messageRowSchema = recentMessageSchema
   .pick({ id: true, role: true })
   .extend({ message: z.string(), created_at: z.string() });
 
-/** Both item tables: status CHECK ('pending','served','answered','skipped'), answered_at timestamptz. */
+/**
+ * Both item tables: status CHECK ('pending','served','answered','skipped'), answered_at
+ * timestamptz, and the display mapping: `question_options` (jsonb, canonical keys) and
+ * `option_order` (text[], the canonical keys in the order the student was shown them; NULL on an
+ * item never served). The import checks the stored choices against that mapping (G0-2-08, owner
+ * brief 2026-11-22).
+ */
 export const sessionItemRowSchema = z.object({
   status: z.enum(["pending", "served", "answered", "skipped"]),
   answered_at: z.string().nullable(),
+  question_options: z.unknown(),
+  option_order: z.array(z.string()).nullable().optional(),
 });
 
 /** tutor_messages.intent (SCL-253/268): the tap's intent on a student row, NULL when typed. */
@@ -247,6 +259,57 @@ export function memoryAsOfCutoff<
 }
 
 /**
+ * @spec [Brief 13 Step 0b ruling 2 (owner, Karl, 2026-10-02): LISA's choices are in displayed
+ *       order with display letters; owner brief 2026-11-22: "import-case.ts carries the item's
+ *       display mapping (option_order / option_token_map from the session item) into the case"]
+ *       | @implemented [2026-11-22]
+ * Pure. Does the request's question carry the item's choices as the student saw them? The
+ * envelope already letters them through `displayOrderFor` (tutor-context.ts), and the scan key
+ * through the same function (`getCorrectAnswerForScope`); this re-derives the order from the item
+ * row the import read, with that same function, and refuses a mismatch (fail closed), so a
+ * stored case can never carry the bank's order for a shuffled item. `option_token_map` needs no
+ * check: it only resolves the student's stored answer, which the envelope already letters.
+ * Returns how the choices were shown, for the import's line: "as shown (reordered C,A,B,D)",
+ * "as shown (bank order)", or "n/a" when there is no item or no choices (grid-in, dashboard).
+ */
+export function displayOrderMatches(
+  item: SessionItemRow | null,
+  question: { options: ReadonlyArray<{ key: string; text: string }> } | null,
+): { ok: true; order: string } | { ok: false; error: string } {
+  if (item === null || question === null || question.options.length === 0)
+    return { ok: true, order: "n/a" };
+  const display = displayOrderFor(item.question_options, item.option_order);
+  if (!display.resolved)
+    return {
+      ok: false,
+      error: "the item's option_order is not a permutation of its options",
+    };
+  const same =
+    display.options.length === question.options.length &&
+    display.options.every(
+      (o, i) =>
+        o.key === question.options[i]?.key &&
+        o.text === question.options[i]?.text,
+    );
+  if (!same)
+    return {
+      ok: false,
+      error:
+        "the request's choices are not in the order the student saw them (option_order)",
+    };
+  // Bank keys are A-D in bank order, so an order that is not A,B,C,D was shown reordered.
+  const order = item.option_order ?? null;
+  const reordered =
+    order !== null && order.some((k, i) => k !== DISPLAY_LETTERS[i]);
+  return {
+    ok: true,
+    order: reordered
+      ? `as shown (reordered ${order.join(",")})`
+      : "as shown (bank order)",
+  };
+}
+
+/**
  * The import, from its command-line arguments. Exported so the contract test can run the whole
  * path, `--check` included, against a fake database. Returns the line it prints.
  */
@@ -329,7 +392,7 @@ export async function runImport(argv: readonly string[]): Promise<string> {
         : "review_session_items";
     const read = await supabaseServer
       .from(table)
-      .select("status, answered_at")
+      .select("status, answered_at, question_options, option_order")
       .eq("id", conversation.source_session_item_id)
       .maybeSingle();
     if (read.error) throw new Error(`${table} read failed: ${read.error.code}`);
@@ -458,6 +521,12 @@ export async function runImport(argv: readonly string[]): Promise<string> {
     throw new Error("help submit state disagrees with the cut-off's");
   }
 
+  // Display order (owner brief 2026-11-22, G0-2-08): the stored choices must be the ones the
+  // student saw, in that order and with those letters, or every letter in the case (the
+  // student's, LISA's, the key's) means a different choice to the judge.
+  const shown = displayOrderMatches(item, envelope.question_content);
+  if (!shown.ok) throw new Error(shown.error);
+
   // The baseline replays the stored request through this same schema; a request that would
   // fail there is refused here, before anything is written.
   parseOrThrow("built request", orchestrateRequestSchema, envelope);
@@ -471,7 +540,7 @@ export async function runImport(argv: readonly string[]): Promise<string> {
     (help.directive.workedStep === null
       ? ""
       : ` step ${help.directive.workedStep.index}${help.directive.workedStep.final ? " (final)" : ""}`) +
-    ` from ${studentTurns.length} student turn(s)`;
+    ` from ${studentTurns.length} student turn(s); choices ${shown.order}`;
   if (args.check) {
     // --check: every read and every parse, nothing written.
     return `${args.case}: checked, not written; ${summary}`;

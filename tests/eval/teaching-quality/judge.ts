@@ -4,7 +4,8 @@
  *       different and stronger model; the judge reports, the code decides]
  *       | @implemented [2026-10-27]
  *
- * plain English: one judge call per scored run. The judge reads the case setup, the
+ * plain English: one judge call per scored run. The judge reads the case setup (the choices
+ * as the student saw them and, after submission only, the key by the student's letter), the
  * conversation, Karl's gold and judge note, the must / must not lists and LISA's visible
  * reply, and reports item by item with quotes. It is never asked for a verdict:
  * `decideTutorEvalVerdict` makes that from the report.
@@ -116,6 +117,25 @@ const JUDGE_RESPONSE_SCHEMA = {
   ],
 };
 
+/**
+ * @spec [Brief 13 Step 0b ruling 2 (owner, Karl, 2026-10-02): the correct answer is a display
+ *       letter, after submit only; owner brief 2026-11-22 (G0-2-08 display order): "the judge
+ *       prompt shows the options in the order and with the letters the student saw, and states
+ *       the key by display letter"] | @implemented [2026-11-22]
+ * Pure. The key line for the judge, or null. After submission the request carries the key as
+ * the letter the student saw (`getCorrectAnswerForScope` → `correctAnswerForDisplay`), the same
+ * letter as the choices above it, so the judge reads "B" as the student and LISA did. Before
+ * submission there is no line, whatever the request holds: the judge never sees a key there.
+ * Until 2026-11-22 the judge saw no key at all, and G0-2-08's note named it by the bank's letter
+ * (A), which on a shuffled item is a different choice (the student saw it as B).
+ */
+export function keyLine(request: OrchestrateRequest): string | null {
+  if (!request.is_post_submit || request.correct_answer === null) return null;
+  const q = request.question_content;
+  if (q === null || q.options.length === 0) return null;
+  return `Key (the correct choice, by the letter the student saw): ${request.correct_answer}`;
+}
+
 /** The judge's user message. Pure, so its content can be tested without a call. */
 export function buildJudgeUserMessage(input: JudgeInput): string {
   const { request, rubric, visibleReply } = input;
@@ -136,7 +156,10 @@ export function buildJudgeUserMessage(input: JudgeInput): string {
       : [
           q.passage === null ? null : `Passage: ${q.passage}`,
           `Question: ${q.stem}`,
-          `Choices: ${JSON.stringify(q.options)}`,
+          // In the order and with the letters the student saw (the import stores the
+          // envelope's display-ordered choices, `displayOrderFor`).
+          `Choices, in the order and with the letters the student saw: ${JSON.stringify(q.options)}`,
+          keyLine(request),
         ]
           .filter((line): line is string => line !== null)
           .join("\n"),
