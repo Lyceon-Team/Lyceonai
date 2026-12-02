@@ -1,6 +1,8 @@
-// usage: node validate.cjs <ndjson files...>  — KaTeX + contamination + shape gate
-const katex = require(process.env.KATEX || 'katex');
-const fs = require('fs');
+// usage: node validate.mjs <ndjson files...>  — KaTeX + contamination + shape gate
+// (set KATEX=/path/to/node_modules/katex when running outside the repo root)
+import fs from 'node:fs';
+
+const katex = (await import(process.env.KATEX ?? 'katex')).default;
 const BAD = /Rationale|Correct Answer|Question Difficulty|\bID:|Question ID/;
 function spans(s) {            // split on unescaped $; returns {ok, spans}
   const out = []; let cur = null, i = 0;

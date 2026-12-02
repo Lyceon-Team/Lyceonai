@@ -54,7 +54,7 @@ Its `explanation` is NULL because the #1552 backfill covers only ids already in 
    202 bare numeric options wrapped in `$…$`;
    answers for the 84 pages without a text `Correct Answer:` line: 14 MCQ letters read from the PDF text layer,
    1 read by hand (`40c09d66` = `7/6, 1.166, 1.167`), and the rest from the OCR of the Rationale's first sentence.
-4. **Validate** (`tools/validate.cjs`). See the report below.
+4. **Validate** (`tools/validate.mjs`). See the report below.
 5. **Classify** against prod (`tools/sigs.py`). Normalized prose / digit / option hashes are compared inside a
    read-only `SELECT`, every transfer is checked with an input and output md5, and a semantic audit pass
    (`tools/JUDGE_INSTRUCTIONS.md`) covers every id the string checks called different.
