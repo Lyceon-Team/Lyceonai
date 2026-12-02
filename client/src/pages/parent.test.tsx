@@ -34,6 +34,7 @@ import {
 } from "@shared/sat-test-dates";
 import { PARENT_FAQS } from "@shared/seo/faqs";
 import { yearlySavings } from "@/lib/public-pricing";
+import { parentShareAuthHrefs } from "@lyceon/shared/parent-share";
 
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
@@ -131,6 +132,47 @@ describe("/parent CTAs resolve to their constants", () => {
     }
     const signIn = screen.getByRole("link", { name: "Sign in" });
     expect(signIn.getAttribute("href")).toBe(SIGN_IN_HREF);
+  });
+
+  // Owner brief 2026-11-30 ("Show my parent"): a student's share link keeps its code.
+  it("with a shared code, every Sign up and Sign in carry it to /guardian", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/parent?code=abc234&utm_source=student_share",
+    );
+    try {
+      fetchMock.mockResolvedValue(okPlans());
+      withClient(<ParentPage />);
+      const share = parentShareAuthHrefs("ABC234");
+      expect(share.signUp).toContain(
+        encodeURIComponent("/guardian?code=ABC234&from=share"),
+      );
+      for (const id of [
+        "nav-sign-up",
+        "parent-hero-sign-up",
+        "parent-final-sign-up",
+      ]) {
+        expect(screen.getByTestId(id).getAttribute("href"), id).toBe(
+          share.signUp,
+        );
+      }
+      const signIn = screen.getByRole("link", { name: "Sign in" });
+      expect(signIn.getAttribute("href")).toBe(share.signIn);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("the server render (the prerender) never carries a code", () => {
+    fetchMock.mockResolvedValue(okPlans());
+    const html = renderToString(
+      <QueryClientProvider client={client()}>
+        <ParentPage />
+      </QueryClientProvider>,
+    );
+    expect(html).not.toContain("from%3Dshare");
+    expect(html).toContain(GUARDIAN_SIGNUP_HREF.replace(/&/g, "&amp;"));
   });
 
   it("both call links are PARENT_CALL_URL, plain new-tab links, with their labels", () => {

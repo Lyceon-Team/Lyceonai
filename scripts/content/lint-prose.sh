@@ -19,7 +19,8 @@ if [ "${#files[@]}" -eq 0 ]; then
   echo "lint-prose: no pipeline posts to lint"
   exit 0
 fi
-vale sync >/dev/null
+# CI pre-syncs the pinned packages with retries (.github/actions/content-tools).
+if [ "${VALE_PACKAGES_PRESYNCED:-}" != "1" ]; then vale sync >/dev/null; fi
 vale --minAlertLevel=error "${files[@]}"
 if [ -s build/content-prose/links.txt ]; then
   lychee --no-progress --config lychee.toml build/content-prose/links.txt
