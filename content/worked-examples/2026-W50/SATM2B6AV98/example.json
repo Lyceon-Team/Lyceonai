@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2B6AV98",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-13",
+  "hook": {
+    "type": "puzzle",
+    "line": "g(x) = a(x + 4)² − 17 and g(1) = 58. What's g(−2)?",
+    "voice": "Here's a puzzle with a missing piece. Can you find it before you answer?"
+  },
+  "question_voice": "A parabola in vertex form with one unknown number, and one point it passes through.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "g(1): a(5)² − 17 = 58",
+      "voice": "Use the point. At x equals one, twenty-five a minus seventeen is fifty-eight."
+    },
+    {
+      "notepad": "25a = 75 → a = 3",
+      "voice": "Add seventeen. Twenty-five a is seventy-five, so a is three."
+    },
+    {
+      "notepad": "g(−2) = 3(2)² − 17",
+      "voice": "Now x is negative two. Negative two plus four is two. Square it, four."
+    },
+    {
+      "notepad": "12 − 17 = −5",
+      "voice": "Three times four is twelve. Twelve minus seventeen. Negative five."
+    }
+  ],
+  "answer": {
+    "letter": "D",
+    "notepad": "Answer: D) −5",
+    "voice": "Negative five. That's D. Quick check: three times twenty-five, minus seventeen, is fifty-eight."
+  },
+  "trap": {
+    "summary": "Reading −17, the vertex's y-value, as g(−2) and choosing A.",
+    "notepad": [
+      "−17 → A ✗",
+      "−17 is g(−4), the vertex",
+      "g(−2) = −5 ✓"
+    ],
+    "voice": "The trap is grabbing negative seventeen. That's the vertex value, at negative four. It's A."
+  },
+  "check": "a = 3: 3(25) − 17 = 58, and g(−2) = 3(4) − 17 = −5.",
+  "takeaway": "Find the missing constant first, then plug in."
+}

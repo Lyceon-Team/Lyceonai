@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2AI5XXI",
+  "skill_code": "Percentages",
+  "post_on": "2026-12-07",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Up 40%, then down 15%, ending at 1,071 dollars. Start price?",
+    "voice": "Most people add up the changes and get this wrong. Will you?"
+  },
+  "question_voice": "A price goes up, then down, and we work back to the start.",
+  "signature_move": "Turn each percent change into a multiplier.",
+  "steps": [
+    {
+      "notepad": "up 40% → × 1.4",
+      "voice": "Make each change a multiplier. Up forty percent is times one point four."
+    },
+    {
+      "notepad": "down 15% → × 0.85",
+      "voice": "Down fifteen percent is times zero point eight five."
+    },
+    {
+      "notepad": "1.4 × 0.85 = 1.19",
+      "voice": "Together, that's one point one nine."
+    },
+    {
+      "notepad": "1,071 ÷ 1.19 = 900",
+      "voice": "Undo it. One thousand seventy-one divided by one point one nine is nine hundred."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 900",
+    "voice": "Nine hundred. That's A. Quick check: up forty percent is one thousand two hundred sixty, and fifteen percent off is one thousand seventy-one."
+  },
+  "trap": {
+    "summary": "Netting the changes to +25% and dividing by 1.25, choosing B (856.80).",
+    "notepad": [
+      "40 − 15 = 25% → B ✗",
+      "the 15% comes off a bigger price",
+      "× 1.19, not × 1.25 ✓"
+    ],
+    "voice": "The trap is subtracting the percents. Forty minus fifteen looks like twenty-five percent, but the fifteen comes off a bigger price. That's B."
+  },
+  "check": "900 × 1.4 = 1,260 and 1,260 × 0.85 = 1,071.",
+  "takeaway": "Percent changes multiply. They don't add."
+}
