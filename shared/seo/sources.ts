@@ -388,3 +388,69 @@ export const DESMOS_POINTS_OF_INTEREST: Source = {
   label: "Desmos: points of interest",
   url: "https://blog.desmos.com/articles/how-to-points-of-interest/",
 };
+
+// Content pipeline sources (batch 2026-W50). Each page was fetched on 2026-12-02 and the quoted
+// text found on it; the quotes are in the claim inventory's "Content pipeline sources (batch
+// 2026-W50)" table. CB_SECURITY_UPDATE is the page the 2026-11-30 news post also cites; that post
+// still declares its own copy because editing it would pull the stamped 2026-W48 batch into this
+// pull request's checks. Point it here in a change of its own.
+
+/** Canceling SAT Weekend scores: the one-week deadline, the My SAT steps, no reinstating. */
+export const CB_CANCEL_SCORES: Source = {
+  label: "College Board: canceling your SAT Weekend scores",
+  url: "https://satsuite.collegeboard.org/scores/sending-sat-scores/additional/canceling-sat-scores-weekend",
+};
+
+/** College Board's security incident updates: sign-in codes, password resets, disabled accounts. */
+export const CB_SECURITY_UPDATE: Source = {
+  label: "College Board: Security Incident Updates",
+  url: "https://newsroom.collegeboard.org/securityupdate",
+};
+
+/** When to take the SAT: spring of junior year, a fall retake, 2–3 months of study, never the ACT's day. */
+export const CB_WHEN_TO_TAKE_SAT: Source = {
+  label: "College Board: when should you take the SAT?",
+  url: "https://blog.collegeboard.org/when-should-you-take-the-sat",
+};
+
+/** At least twice, spring of junior year and fall of senior year; once means spring of junior year. */
+export const CB_HOW_MANY_TIMES: Source = {
+  label: "College Board: how many times can a student take the SAT?",
+  url: "https://satsuite.collegeboard.org/help-center/how-many-times-can-student-take-sat-and-when-should-they-take-it",
+};
+
+/** SAT and ACT concordance: a concorded score isn't a perfect prediction; don't mix sections. */
+export const CB_SAT_ACT_CONCORDANCE: Source = {
+  label: "College Board: SAT and ACT comparison",
+  url: "https://satsuite.collegeboard.org/higher-ed-professionals/score-reports/score-comparisons/sat-act",
+};
+
+/** The ACT: section times and question counts; science and writing optional, outside the Composite. */
+export const ACT_THE_ACT: Source = {
+  label: "ACT: the ACT test",
+  url: "https://www.act.org/content/act/en/products-and-services/the-act.html",
+};
+
+/** ACT scores: 1–36; the Composite is the average of English, math and reading. */
+export const ACT_UNDERSTANDING_SCORES: Source = {
+  label: "ACT: understanding your ACT scores",
+  url: "https://www.act.org/content/act/en/products-and-services/the-act/scores/understanding-your-scores.html",
+};
+
+/** The ACT on paper or online at a test center; outside the U.S., online only. */
+export const ACT_ONLINE_TESTING: Source = {
+  label: "ACT: online testing",
+  url: "https://www.act.org/content/act/en/products-and-services/the-act/test-day/online-testing.html",
+};
+
+/** The ACT is offered seven times a year; scores in about two to four weeks. */
+export const ACT_TEST_DATES: Source = {
+  label: "ACT: test dates",
+  url: "https://www.act.org/content/act/en/products-and-services/the-act/registration/test-dates.html",
+};
+
+/** College Board on the SAT and ACT for school leaders: both widely accepted for admission. */
+export const CB_COMPARE_SAT_ACT: Source = {
+  label: "College Board: comparing the SAT and ACT",
+  url: "https://k12.collegeboard.org/programs/sat-suite/sat-edge/compare-sat-act",
+};
