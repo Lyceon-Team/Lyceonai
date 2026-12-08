@@ -19,7 +19,7 @@
  * without them skips those two cases locally, and CI fails rather than skip.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -236,6 +236,17 @@ describe.skipIf(!TOOLS)("gates 6 and 8: Vale and lychee, as configured", () => {
   };
 
   beforeAll(() => {
+    // CI pre-syncs the pinned packages with retries and a sha256 check
+    // (.github/actions/content-tools); the drift test below holds its URLs to .vale.ini.
+    if (process.env.VALE_PACKAGES_PRESYNCED === "1") {
+      for (const style of ["Microsoft", "ai-tells"]) {
+        expect(
+          existsSync(join(REPO_ROOT, ".vale", "styles", style)),
+          `${style} missing from .vale/styles`,
+        ).toBe(true);
+      }
+      return;
+    }
     const sync = spawnSync(
       "vale",
       ["--config", join(REPO_ROOT, ".vale.ini"), "sync"],
@@ -276,4 +287,20 @@ describe.skipIf(!TOOLS)("gates 6 and 8: Vale and lychee, as configured", () => {
     expect(bad.status).not.toBe(0);
     expect(bad.out).toMatch(/404/);
   }, 90_000);
+});
+
+describe("CI's pre-synced Vale packages match .vale.ini", () => {
+  it("the content-tools action fetches exactly the package URLs .vale.ini pins", () => {
+    const ini = readFileSync(join(REPO_ROOT, ".vale.ini"), "utf8");
+    const pinned = [...ini.matchAll(/https:\/\/github\.com\/[^\s,]+\.zip/g)].map((m) => m[0]);
+    const action = readFileSync(
+      join(REPO_ROOT, ".github/actions/content-tools/action.yml"),
+      "utf8",
+    );
+    const fetched = [
+      ...action.matchAll(/fetch (https:\/\/github\.com\/[^\s]+\.zip)/g),
+    ].map((m) => m[1]);
+    expect(pinned.length).toBeGreaterThan(0);
+    expect([...fetched].sort()).toEqual([...pinned].sort());
+  });
 });

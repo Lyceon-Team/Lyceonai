@@ -30,6 +30,7 @@ import satSuperscore from "./sat-superscore";
 import sendSatScoresToColleges from "./send-sat-scores-to-colleges";
 import satTestStrategies from "./sat-test-strategies";
 import desmosOnTheSat from "./desmos-on-the-sat";
+import collegeBoardSecurityIncident from "./college-board-security-incident";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -56,4 +57,6 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   sendSatScoresToColleges,
   satTestStrategies,
   desmosOnTheSat,
+  // News, out of cycle (2026-11-30)
+  collegeBoardSecurityIncident,
 ];

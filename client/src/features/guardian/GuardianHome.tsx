@@ -20,6 +20,7 @@ import { GuardianShell } from "@/components/layout/GuardianShell";
 import { Button } from "@/components/ui/button";
 import { useGuardianStudents } from "@/hooks/useGuardianStudents";
 import { linkCodeFromSearch } from "@/lib/link-code-prefill";
+import { cameFromParentShare } from "@lyceon/shared/parent-share";
 import {
   cameFromReviewEmail,
   REVIEW_EMAIL_RETURN_SEARCH,
@@ -101,6 +102,13 @@ function GuardianHomeBody(): JSX.Element {
       ? ""
       : linkCodeFromSearch(window.location.search),
   );
+  // A student's share link lands here through sign-up as `/guardian?code=…&from=share` (owner
+  // brief 2026-11-30); `from` only tags the redeem for attribution.
+  const [fromShare] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      cameFromParentShare(window.location.search),
+  );
   const [adding, setAdding] = useState(prefill.length > 0);
   const first = data?.students[0];
   if (first !== undefined && !adding) {
@@ -118,6 +126,7 @@ function GuardianHomeBody(): JSX.Element {
         open={adding}
         onOpenChange={setAdding}
         initialCode={prefill}
+        fromShare={fromShare && prefill.length > 0}
       />
       {isLoading ? (
         // DESIGN.md §5: a loading state is a skeleton, never bare text.
