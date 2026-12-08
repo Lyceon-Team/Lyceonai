@@ -2650,6 +2650,116 @@ COMMENT ON FUNCTION public.calendar_exam_review_scope(p_key text, p_session_id t
 
 
 --
+-- Name: calendar_feed_audit(text, uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.calendar_feed_audit(p_action text, p_student_id uuid, p_feed_id uuid, p_request_id text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+BEGIN
+  IF p_action NOT IN ('calendar_feed_issued', 'calendar_feed_reissued', 'calendar_feed_revoked') THEN
+    RAISE EXCEPTION 'unknown calendar feed audit action %', p_action USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.audit_logs (actor_profile_id, target_profile_id, action, changes, context)
+  VALUES (
+    p_student_id, p_student_id, p_action, '{}'::jsonb,
+    jsonb_build_object('request_id', p_request_id, 'feed_id', p_feed_id)
+  );
+END;
+$$;
+
+
+--
+-- Name: calendar_feed_issue(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.calendar_feed_issue(p_student_id uuid, p_token_hash text, p_request_id text DEFAULT NULL::text) RETURNS TABLE(feed_id uuid, created_at timestamp with time zone)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+DECLARE
+  v_revoked integer;
+  v_id      uuid;
+  v_created timestamptz;
+BEGIN
+  IF p_student_id IS NULL OR p_token_hash IS NULL THEN
+    RAISE EXCEPTION 'calendar_feed_issue: student and token hash are required' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('calendar_feed:' || p_student_id::text, 0));
+
+  UPDATE public.calendar_feed_tokens t
+     SET revoked_at = now()
+   WHERE t.student_id = p_student_id AND t.revoked_at IS NULL;
+  GET DIAGNOSTICS v_revoked = ROW_COUNT;
+
+  INSERT INTO public.calendar_feed_tokens (student_id, token_hash)
+  VALUES (p_student_id, p_token_hash)
+  RETURNING id, calendar_feed_tokens.created_at INTO v_id, v_created;
+
+  PERFORM public.calendar_feed_audit(
+    CASE WHEN v_revoked > 0 THEN 'calendar_feed_reissued' ELSE 'calendar_feed_issued' END,
+    p_student_id, v_id, p_request_id
+  );
+  RETURN QUERY SELECT v_id, v_created;
+END;
+$$;
+
+
+--
+-- Name: calendar_feed_lookup(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.calendar_feed_lookup(p_token_hash text) RETURNS TABLE(feed_id uuid, student_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT t.id, t.student_id
+    FROM public.calendar_feed_tokens t
+   WHERE t.token_hash = p_token_hash AND t.revoked_at IS NULL;
+$$;
+
+
+--
+-- Name: calendar_feed_revoke(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.calendar_feed_revoke(p_student_id uuid, p_request_id text DEFAULT NULL::text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+DECLARE
+  v_id uuid;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('calendar_feed:' || p_student_id::text, 0));
+  UPDATE public.calendar_feed_tokens t
+     SET revoked_at = now()
+   WHERE t.student_id = p_student_id AND t.revoked_at IS NULL
+  RETURNING t.id INTO v_id;
+  IF v_id IS NULL THEN
+    RETURN false;
+  END IF;
+  PERFORM public.calendar_feed_audit('calendar_feed_revoked', p_student_id, v_id, p_request_id);
+  RETURN true;
+END;
+$$;
+
+
+--
+-- Name: calendar_feed_status(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.calendar_feed_status(p_student_id uuid) RETURNS timestamp with time zone
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT t.created_at
+    FROM public.calendar_feed_tokens t
+   WHERE t.student_id = p_student_id AND t.revoked_at IS NULL;
+$$;
+
+
+--
 -- Name: calendar_full_length_complete(uuid, date, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -19048,6 +19158,28 @@ COMMENT ON VIEW public.calendar_current_plan IS 'Doc 05F §7.6. security_invoker
 
 
 --
+-- Name: calendar_feed_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.calendar_feed_tokens (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    student_id uuid NOT NULL,
+    token_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    revoked_at timestamp with time zone,
+    CONSTRAINT calendar_feed_tokens_revoked_after_created CHECK (((revoked_at IS NULL) OR (revoked_at >= created_at))),
+    CONSTRAINT calendar_feed_tokens_token_is_sha256_hex CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: TABLE calendar_feed_tokens; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.calendar_feed_tokens IS 'Secret calendar-subscription links (owner brief 2026-12-08). SHA-256 of the token only; at most one live link per student; service_role only.';
+
+
+--
 -- Name: calendar_job_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -23426,6 +23558,22 @@ ALTER TABLE ONLY public.calendar_blocks
 
 
 --
+-- Name: calendar_feed_tokens calendar_feed_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.calendar_feed_tokens
+    ADD CONSTRAINT calendar_feed_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: calendar_feed_tokens calendar_feed_tokens_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.calendar_feed_tokens
+    ADD CONSTRAINT calendar_feed_tokens_token_hash_key UNIQUE (token_hash);
+
+
+--
 -- Name: calendar_job_runs calendar_job_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -24918,6 +25066,13 @@ ALTER TABLE ONLY public.worked_examples
 --
 
 CREATE INDEX calendar_blocks_student_date ON public.calendar_blocks USING btree (student_id, scheduled_date);
+
+
+--
+-- Name: calendar_feed_tokens_one_live_per_student; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX calendar_feed_tokens_one_live_per_student ON public.calendar_feed_tokens USING btree (student_id) WHERE (revoked_at IS NULL);
 
 
 --
@@ -26764,6 +26919,14 @@ ALTER TABLE ONLY public.calendar_blocks
 
 
 --
+-- Name: calendar_feed_tokens calendar_feed_tokens_student_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.calendar_feed_tokens
+    ADD CONSTRAINT calendar_feed_tokens_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
 -- Name: calendar_job_runs calendar_job_runs_student_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -28270,6 +28433,12 @@ CREATE POLICY calendar_blocks_admin_read ON public.calendar_blocks FOR SELECT TO
 
 CREATE POLICY calendar_blocks_student_read ON public.calendar_blocks FOR SELECT TO authenticated USING ((student_id = auth.uid()));
 
+
+--
+-- Name: calendar_feed_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.calendar_feed_tokens ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: calendar_job_runs; Type: ROW SECURITY; Schema: public; Owner: -
@@ -30136,6 +30305,45 @@ REVOKE ALL ON FUNCTION public.calendar_exam_notification_candidates(p_limit inte
 
 REVOKE ALL ON FUNCTION public.calendar_exam_review_scope(p_key text, p_session_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.calendar_exam_review_scope(p_key text, p_session_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION calendar_feed_audit(p_action text, p_student_id uuid, p_feed_id uuid, p_request_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.calendar_feed_audit(p_action text, p_student_id uuid, p_feed_id uuid, p_request_id text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION calendar_feed_issue(p_student_id uuid, p_token_hash text, p_request_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.calendar_feed_issue(p_student_id uuid, p_token_hash text, p_request_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.calendar_feed_issue(p_student_id uuid, p_token_hash text, p_request_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION calendar_feed_lookup(p_token_hash text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.calendar_feed_lookup(p_token_hash text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.calendar_feed_lookup(p_token_hash text) TO service_role;
+
+
+--
+-- Name: FUNCTION calendar_feed_revoke(p_student_id uuid, p_request_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.calendar_feed_revoke(p_student_id uuid, p_request_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.calendar_feed_revoke(p_student_id uuid, p_request_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION calendar_feed_status(p_student_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.calendar_feed_status(p_student_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.calendar_feed_status(p_student_id uuid) TO service_role;
 
 
 --
@@ -32995,6 +33203,13 @@ GRANT SELECT(created_at) ON TABLE public.calendar_plan_versions TO authenticated
 
 GRANT SELECT ON TABLE public.calendar_current_plan TO service_role;
 GRANT SELECT ON TABLE public.calendar_current_plan TO authenticated;
+
+
+--
+-- Name: TABLE calendar_feed_tokens; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.calendar_feed_tokens TO service_role;
 
 
 --
