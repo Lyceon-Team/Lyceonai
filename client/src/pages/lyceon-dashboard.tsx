@@ -28,6 +28,7 @@ import { FreeHome } from "@/components/home/FreeHome";
 import { HomeLoading } from "@/components/home/HomeLoading";
 import { PaidHome } from "@/components/home/PaidHome";
 import { ChatDock, type ChatDockScope } from "@/components/tutor/ChatDock";
+import { InviteParentCard } from "@/components/student/InviteParent";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { browserLocalToday } from "@/features/calendar/lib/dates";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
@@ -82,6 +83,9 @@ export default function LyceonDashboard(): JSX.Element {
           masteryLock={mastery?.access === "locked" ? mastery.reason : "plan"}
         />
       )}
+      {/* Owner brief 2026-11-30 ("Show my parent"): while no guardian is linked. Students
+          only: an admin viewing Home has no code to share. */}
+      {user.role === "student" && <InviteParentCard studentId={user.id} />}
       {/* Owner brief "LISA chat dock" (Karl, 2026-10-22): the LISA bubble, general mode, at
           tablet and desktop widths (ChatDock draws nothing on a phone). Locked for a free
           student by the rail's own check (the upgrade modal; no tutor request). */}
