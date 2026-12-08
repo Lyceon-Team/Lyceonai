@@ -44,10 +44,15 @@ vi.mock("@/lib/csrf", async () => {
 const { Router } = await import("@/App");
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-04T12:00:00"));
   net.reset();
   net.roster = roster([{ id: ADA, name: "Ada" }]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** Serves the Dashboard, with the calendar week replaced by `calendar` when given. */
 function serve(calendar?: Record<string, unknown>): void {
