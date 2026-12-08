@@ -442,6 +442,8 @@ function sectionLabels(): string[] {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-04T12:00:00"));
   net.log = [];
   auth.role = "student";
   serve({
@@ -450,7 +452,10 @@ beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 // ── The section list and the URL ───────────────────────────────────────────────────────────
 
