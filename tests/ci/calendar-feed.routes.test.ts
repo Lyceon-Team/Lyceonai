@@ -262,6 +262,7 @@ function linkApp() {
 
 describe("/api/calendar/feed (the student's link)", () => {
   it("GET says whether a link is live, never the link", async () => {
+    refusalMock.mockResolvedValue(null);
     createdAtMock.mockResolvedValueOnce("2026-12-08T12:00:00.000Z");
     const live = await request(linkApp()).get("/api/calendar/feed");
     expect(live.status).toBe(200);
@@ -277,9 +278,19 @@ describe("/api/calendar/feed (the student's link)", () => {
   });
 
   it("GET without calendar_access is the calendar's 402", async () => {
-    entitled = false;
+    refusalMock.mockResolvedValueOnce("not_entitled");
     const res = await request(linkApp()).get("/api/calendar/feed");
     expect(res.status).toBe(402);
+    expect(createdAtMock).not.toHaveBeenCalled();
+  });
+
+  it("GET refuses exactly whom the feed refuses: under 13 is 403, and no link is read", async () => {
+    refusalMock.mockResolvedValueOnce("under_13");
+    const res = await request(linkApp()).get("/api/calendar/feed");
+    expect(res.status).toBe(403);
+    expect(res.body.error?.code ?? res.body.code).toBe(
+      "CALENDAR_FEED_UNAVAILABLE",
+    );
     expect(createdAtMock).not.toHaveBeenCalled();
   });
 

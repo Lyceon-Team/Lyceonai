@@ -40,7 +40,7 @@ import type { CalendarDay } from "./read-model.js";
 export const calendarFeedTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export type CalendarFeedToken = z.infer<typeof calendarFeedTokenSchema>;
 
-/** `GET /api/public/calendar-feed.ics?t=<token>` — the token rides in the query, never the path. */
+/** `GET /api/public/calendar/study-plan.ics?t=<token>` — the token rides in the query, never the path. */
 export const calendarFeedQuerySchema = z
   .object({ t: calendarFeedTokenSchema })
   .strict();

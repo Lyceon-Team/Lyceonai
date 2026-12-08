@@ -1155,20 +1155,53 @@ calendarRouter.post("/acknowledge", async (req: Request, res: Response) => {
  *        deleting the account turns the feed off"; owner rulings of 2026-12-08 (SCL-291):
  *        students 13+ only] | @implemented [2026-12-08]
  *
- * plain English: GET says whether the student has a live link (and since when), never the link.
+ * plain English: GET says whether the student has a live link (and since when), never the link,
+ * and refuses exactly whom POST and the feed refuse (`feedAllowed`; spec audit 2026-12-08).
  * POST makes one, revoking any live link first, and is the ONLY response that ever carries the
  * URL: the server keeps a hash, so it cannot show it again. DELETE turns the link off and is
- * allowed even without `calendar_access` (a lapsed student may still switch it off). Making a
+ * allowed even without `calendar_access` (a lapsed student may still switch it off). That last
+ * point is a design choice NOT among Karl's rulings of 2026-12-08: it only ever removes access,
+ * and it is put to him for ratification on the pull request (SCL-291 IS 4). Making a
  * link runs the SAME `calendarFeedRefusal` the feed runs on every fetch, so the button and the
  * feed cannot disagree about who may have one: a student under 13, of unknown age or with a
  * deletion requested gets 403 `CALENDAR_FEED_UNAVAILABLE`; without `calendar_access`, the
  * calendar's own 402.
  */
+/**
+ * The one answer to "may this student have a link", shared by GET and POST: the SAME
+ * `calendarFeedRefusal` the public feed runs on every fetch. Without `calendar_access`, the
+ * calendar's own 402; under 13, unknown age, deletion requested or not a student, 403
+ * `CALENDAR_FEED_UNAVAILABLE`. Returns true when the caller may go on.
+ */
+async function feedAllowed(
+  req: Request,
+  res: Response,
+  studentId: string,
+): Promise<boolean> {
+  const refused = await calendarFeedRefusal(studentId);
+  if (refused === null) return true;
+  if (refused === "not_entitled") return entitledOrDenied(req, res, false);
+  logger.info(
+    "CALENDAR_ROUTES",
+    "feed_refused",
+    "calendar sync is not available to this caller",
+    { reason: refused, path: req.path, requestId: req.requestId },
+  );
+  sendError(
+    res,
+    403,
+    "Calendar sync isn't available for this account.",
+    "CALENDAR_FEED_UNAVAILABLE",
+    req.requestId,
+  );
+  return false;
+}
+
 calendarRouter.get("/feed", async (req: Request, res: Response) => {
   const caller = callerOf(req, res);
   if (caller === null) return;
-  if (!(await entitled(req, res, caller.studentId))) return;
   try {
+    if (!(await feedAllowed(req, res, caller.studentId))) return;
     const createdAt = await calendarFeedCreatedAt(caller.studentId);
     const body: CalendarFeedStatusResponse =
       createdAt === null
@@ -1187,26 +1220,7 @@ calendarRouter.post(
     const caller = callerOf(req, res);
     if (caller === null) return;
     try {
-      const refused = await calendarFeedRefusal(caller.studentId);
-      if (refused === "not_entitled") {
-        entitledOrDenied(req, res, false);
-        return;
-      }
-      if (refused !== null) {
-        logger.info(
-          "CALENDAR_ROUTES",
-          "feed_issue_refused",
-          "a calendar link was not made",
-          { reason: refused, requestId: req.requestId },
-        );
-        return sendError(
-          res,
-          403,
-          "Calendar sync isn't available for this account.",
-          "CALENDAR_FEED_UNAVAILABLE",
-          req.requestId,
-        );
-      }
+      if (!(await feedAllowed(req, res, caller.studentId))) return;
       const siteUrl = siteUrlFromEnv();
       if (!siteUrl) {
         return sendServerError(
