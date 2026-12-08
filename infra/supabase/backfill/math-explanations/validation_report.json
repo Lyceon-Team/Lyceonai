@@ -1,0 +1,15 @@
+{
+  "files": 107,
+  "totalRecords": 1663,
+  "parseErrors": 0,
+  "katexErrors": 0,
+  "katexSample": [],
+  "coverageProdIds": 1618,
+  "coverageExtracted": 1663,
+  "coverageMissing": 14,
+  "contaminated": 0,
+  "lengthIssues": 0,
+  "conflicts": 0,
+  "uniqueDeduped": 1663,
+  "allPass": true
+}
