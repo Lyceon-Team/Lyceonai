@@ -1222,6 +1222,8 @@ jobs:
             tests/ci/guardian-invites.pg.ci.test.ts \
             tests/ci/guardian-invite-card.pg.ci.test.ts \
             tests/ci/worked-examples-admit.pg.ci.test.ts \
+            tests/ci/calendar-feed.pg.ci.test.ts \
+            tests/ci/calendar-read.golden.pg.ci.test.ts \
             tests/ci/guardian-admin-denied.pg.ci.test.ts \
             tests/ci/feature-access-map.pg.ci.test.ts \
             tests/ci/crisis-review-queue.ephemeral-pg.proof.test.ts \
@@ -1313,6 +1315,8 @@ jobs:
             --file tests/ci/guardian-invites.pg.ci.test.ts \
             --file tests/ci/guardian-invite-card.pg.ci.test.ts \
             --file tests/ci/worked-examples-admit.pg.ci.test.ts \
+            --file tests/ci/calendar-feed.pg.ci.test.ts \
+            --file tests/ci/calendar-read.golden.pg.ci.test.ts \
             --file tests/ci/guardian-admin-denied.pg.ci.test.ts \
             --file tests/ci/feature-access-map.pg.ci.test.ts \
             --file tests/ci/crisis-review-queue.ephemeral-pg.proof.test.ts \
