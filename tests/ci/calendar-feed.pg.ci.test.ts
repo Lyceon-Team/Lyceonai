@@ -4,7 +4,7 @@
  * @spec [owner brief "Study Calendar Export" (2026-12-08): "Store only a hash. One active token
  *        per student.", "Revoked or rotated tokens return 404.", "Losing entitlement or
  *        deleting the account turns the feed off."; SCL-291 (13+ only);
- *        supabase/migrations/20261212000000_calendar_feed_tokens.sql] | @implemented [2026-12-08]
+ *        supabase/migrations/20261213000000_calendar_feed_tokens.sql] | @implemented [2026-12-08]
  *
  * plain English: the database is built from supabase/migrations, and the server's own token
  * module (`calendar-feed-tokens.ts`) and access check (`calendarFeedRefusal`) run against it

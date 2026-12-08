@@ -109,7 +109,7 @@ const dayRegenerateRateLimit = singleBucketRateLimit(
   "calendar_day_regenerate",
 );
 
-/** Making or resetting the subscription link (owner brief 2026-12-08), seeded by `20261212000000`. */
+/** Making or resetting the subscription link (owner brief 2026-12-08), seeded by `20261213000000`. */
 export const CALENDAR_FEED_ISSUE_BUCKET = "calendar_feed_issue";
 const feedIssueRateLimit = singleBucketRateLimit(
   CALENDAR_FEED_ISSUE_BUCKET,

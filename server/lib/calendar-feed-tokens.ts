@@ -3,7 +3,7 @@
  *
  * @spec [owner brief "Study Calendar Export" (2026-12-08): "The token is long and random. Store
  *        only a hash. One active token per student." "Revoked or rotated tokens return 404.";
- *        supabase/migrations/20261212000000_calendar_feed_tokens.sql] | @implemented [2026-12-08]
+ *        supabase/migrations/20261213000000_calendar_feed_tokens.sql] | @implemented [2026-12-08]
  *
  * plain English: a token is 32 random bytes, base64url (43 characters). The database only ever
  * sees its SHA-256; the token itself exists in one HTTP response (the one that makes it) and in

@@ -685,7 +685,7 @@ BEGIN
       ('calendar_emit_exam_notification', 1942, '564d7b1774b4873a9106e29cb95cc916'),
       ('calendar_exam_notification_candidates', 1449, '8eb5b52c82624b772b69c4f58b014d8f'),
       ('calendar_exam_review_scope', 428, 'c74a9a309ec9c84944fe53f5f12298db'),
-      -- The five added by 20261212000000 (owner brief "Study Calendar Export", 2026-12-08;
+      -- The five added by 20261213000000 (owner brief "Study Calendar Export", 2026-12-08;
       -- SCL-291): the subscription feed's token functions. NOT YET DEPLOYED when recorded:
       -- Karl applies the migration.
       ('calendar_feed_audit', 458, 'ee440610558a8d0f30110f69c9edf313'),
