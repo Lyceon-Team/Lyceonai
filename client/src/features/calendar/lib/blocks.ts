@@ -39,11 +39,10 @@ export function toneOf(
   return block.section === "M" ? "math" : "rw";
 }
 
-/** The human name of a section. Full words — the wire uses "M"/"RW", students do not. */
-export function sectionName(section: "M" | "RW"): string {
-  return section === "M" ? "Math" : "Reading & Writing";
-}
-
+// `sectionName` and `titleOf` moved to `@lyceon/shared/calendar` (labels.ts) on 2026-12-08 so
+// the calendar subscription feed names blocks with the same words; re-exported here so every
+// caller keeps its import.
+export { sectionName, titleOf } from "@lyceon/shared/calendar";
 /**
  * The chip label for a domain — the prototype's own abbreviations.
  *
@@ -116,19 +115,6 @@ export const TONE_LABEL: Readonly<Record<BlockTone, string>> = {
   review: "Review",
   exam: "Full-length test",
 };
-
-/**
- * §17.1's row title: "Math · 15 questions", "Review · 7 items", and "Full-length test" for a
- * sitting — §17.1's example reads "Full-length practice test"; owner ruling OQ-62 (b) (Karl,
- * 2026-10-05) names a sitting "full-length test" everywhere a student sees it.
- */
-export function titleOf(block: PlanBlock): string {
-  if (block.block_type === "review") {
-    return `Review · ${block.target_count} ${block.target_count === 1 ? "item" : "items"}`;
-  }
-  if (block.block_type === "full_length") return "Full-length test";
-  return `${sectionName(block.section)} · ${block.target_count} ${block.target_count === 1 ? "question" : "questions"}`;
-}
 
 /**
  * The domains a block may use: the eight canonical names, filtered to the block's OWN

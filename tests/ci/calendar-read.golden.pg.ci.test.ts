@@ -941,5 +941,68 @@ describe.skipIf(!PG_AVAILABLE)(
         "./__golden__/calendar-read.accountability.json",
       );
     });
+
+    // @spec [owner brief "Study Calendar Export" (2026-12-08): "Read through the same derivation
+    //        the student calendar UI uses. No second derivation."; SCL-291] | @implemented
+    //        [2026-12-08]
+    // plain English: the feed's days ARE the student read's days for the student's default
+    // window (today…+13), compared whole; every planned day from today has an event naming its
+    // blocks with the app's own titles; and the ICS the feed serves is pinned. The pinned file is
+    // stored with LF (`.gitattributes` pins `eol=lf`), so CRLF is asserted separately.
+    it("feed read: the subscription feed is the student read's days, as events", async () => {
+      const { readCalendar, readFeedDays } =
+        await import("../../server/services/calendar/read-service");
+      const { renderCalendarFeed } =
+        await import("../../server/services/calendar/feed-service");
+      const { feedEvents, titleOf } =
+        await import("../../packages/shared/src/calendar");
+      const feed = await readFeedDays({ student_id: S, now: NOW });
+      expect(feed).not.toBeNull();
+      if (feed === null) return;
+      const student = await readCalendar({
+        student_id: S,
+        query: {},
+        now: NOW,
+      });
+      expect(student.ok).toBe(true);
+      if (!student.ok || student.value.status !== "ready") return;
+      // Presence first: the window holds planned days, so the equality below is not vacuous.
+      expect(feed.days.some((d) => d.blocks.length > 0)).toBe(true);
+      expect(feed.today).toBe(student.value.days[0]?.local_date);
+      expect(feed.days).toEqual(student.value.days);
+
+      const events = feedEvents({
+        days: feed.days,
+        today: feed.today,
+        testDate: feed.test_date,
+        feedId: "f0f0f0f0-0000-4000-8000-000000000001",
+        siteUrl: "https://lyceon.ai",
+      });
+      const planned = student.value.days.filter(
+        (d) => d.local_date >= feed.today && d.blocks.length > 0,
+      );
+      expect(planned.length).toBeGreaterThan(0);
+      for (const day of planned) {
+        const event = events.find((e) => e.start === day.local_date);
+        expect(event, day.local_date).toBeDefined();
+        for (const entry of day.blocks) {
+          expect(event?.summary).toContain(titleOf(entry.block));
+        }
+      }
+      const ics = renderCalendarFeed(events, NOW);
+      // No identifier of the student or their plan reaches a calendar provider.
+      expect(ics).not.toContain(S);
+      for (const day of feed.days) {
+        for (const entry of day.blocks) {
+          expect(ics).not.toContain(entry.block.block_id);
+        }
+      }
+      const lines = ics.split("\r\n");
+      expect(lines.at(-1)).toBe("");
+      expect(ics.replace(/\r\n/g, "")).not.toContain("\n");
+      await expect(ics.replace(/\r\n/g, "\n")).toMatchFileSnapshot(
+        "./__golden__/calendar-read.feed.ics",
+      );
+    });
   },
 );

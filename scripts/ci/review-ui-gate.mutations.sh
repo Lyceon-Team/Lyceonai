@@ -2664,14 +2664,15 @@ plant "QA11-G2" "the projected range is fixed at 32px (wider than its half of th
 assert s.count(a) == 1
 s = s.replace(a, " text-[32px]\"", 1)'
 
-# (e) Karl's ruling: no "Your schedule" in the right panel.
+# (e) Karl's ruling: no "Your schedule" in the right panel. Anchored after the calendar
+# subscription card (SCL-291), which now sits directly above ShowFilters in that panel.
 
 plant "QA11-E1" "the right panel shows \"Your schedule\" again" \
   "$T55" \
   "client/src/features/calendar/CalendarView.tsx" \
-  'a = "                in the Edit schedule sheet, whose live readout is the same sentence. */}\n            <ShowFilters"
+  'a = "            <CalendarSyncCard />\n            <ShowFilters"
 assert s.count(a) == 1
-s = s.replace(a, "                in the Edit schedule sheet, whose live readout is the same sentence. */}\n            <section data-testid=\"calendar-schedule-card\"><h2>Your schedule</h2></section>\n            <ShowFilters", 1)'
+s = s.replace(a, "            <CalendarSyncCard />\n            <section data-testid=\"calendar-schedule-card\"><h2>Your schedule</h2></section>\n            <ShowFilters", 1)'
 
 # OQ-66 (c), owner ruling (Karl, 2026-10-07): "the calendar header is at most two rows at 1024px.
 # Below ~1200px, move Edit schedule and Regenerate plan into a \"⋯\" menu." The rows and which
