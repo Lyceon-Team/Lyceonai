@@ -454,3 +454,56 @@ export const CB_COMPARE_SAT_ACT: Source = {
   label: "College Board: comparing the SAT and ACT",
   url: "https://k12.collegeboard.org/programs/sat-suite/sat-edge/compare-sat-act",
 };
+
+// Content pipeline sources (batch 2026-W51). Each page was fetched on 2026-12-09 and the quoted
+// text found on it; the quotes are in the claim inventory's "Content pipeline sources (batch
+// 2026-W51)" table.
+
+/** SSD request deadlines per SAT date (Mar 6, 2027 → Jan 15, 2027); up to seven weeks to approve. */
+export const CB_SSD_DATES: Source = {
+  label: "College Board: accommodations dates and deadlines",
+  url: "https://accommodations.collegeboard.org/request-accommodations/dates-deadlines",
+};
+
+/** College Board's advice to families: approval first, request through the school, documentation, eligibility letter. */
+export const CB_SSD_FAMILIES: Source = {
+  label: "College Board: accommodations advice for students and families",
+  url: "https://accommodations.collegeboard.org/support/advice-students-families",
+};
+
+/** Taking the SAT with accommodations: test-center and school-based accommodations, extended time, breaks. */
+export const CB_SSD_SAT: Source = {
+  label: "College Board: taking the SAT with accommodations",
+  url: "https://accommodations.collegeboard.org/how-accommodations-work/for-each-test/sat",
+};
+
+/** Which College Board tests need SSD approval; approved accommodations last until one year after high school. */
+export const CB_SSD_FOR_EACH_TEST: Source = {
+  label: "College Board: how accommodations work for each test",
+  url: "https://accommodations.collegeboard.org/how-accommodations-work/for-each-test",
+};
+
+/** Students with an IEP or 504 plan still need to request accommodations from College Board. */
+export const CB_SSD_ELIGIBLE: Source = {
+  label: "College Board: who is eligible for accommodations",
+  url: "https://accommodations.collegeboard.org/how-accommodations-work/who-is-eligible",
+};
+
+/** BigFuture: the 25th–75th percentile range "marks the middle 50% of admitted students"; reach, match and safety. */
+export const BIGFUTURE_REACH_MATCH_SAFETY: Source = {
+  label: "College Board BigFuture: what are reach, match, and safety schools?",
+  url: "https://bigfuture.collegeboard.org/plan-for-college/apply-to-college/other-types-college-faq",
+};
+
+/** IPEDS Admissions 2025-26: who colleges count in their 25th/50th/75th percentile test scores, and the glossary. */
+export const NCES_IPEDS_ADMISSIONS_2025: Source = {
+  label:
+    "National Center for Education Statistics: IPEDS 2025-26 Admissions survey instructions",
+  url: "https://nces.ed.gov/ipeds/use-the-data/download-survey-material/2025/admissions/package_14_102.pdf",
+};
+
+/** College Navigator, NCES's college search tool, which shows each college's 25th and 75th percentile test scores. */
+export const NCES_COLLEGE_NAVIGATOR: Source = {
+  label: "National Center for Education Statistics: College Navigator",
+  url: "https://nces.ed.gov/collegenavigator/",
+};

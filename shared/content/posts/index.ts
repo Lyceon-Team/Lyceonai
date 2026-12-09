@@ -34,6 +34,9 @@ import collegeBoardSecurityIncident from "./college-board-security-incident";
 import cancelSatScores from "./cancel-sat-scores";
 import satVsAct from "./sat-vs-act";
 import whenToTakeTheSat from "./when-to-take-the-sat";
+import satAccommodations from "./sat-accommodations";
+import satVocabularyPractice from "./sat-vocabulary-practice";
+import middle50SatScores from "./middle-50-sat-scores";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -66,4 +69,8 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   cancelSatScores,
   satVsAct,
   whenToTakeTheSat,
+  // 2026-W51
+  satAccommodations,
+  satVocabularyPractice,
+  middle50SatScores,
 ];
