@@ -74,6 +74,7 @@ import {
 } from "@/features/calendar/components/FreeCalendar";
 import {
   browserLocalToday,
+  linkedDate,
   rangeForView,
   startOfWeek,
 } from "@/features/calendar/lib/dates";
@@ -126,7 +127,12 @@ export default function CalendarPage(): JSX.Element {
    * prefetch. Deriving costs one `useMemo` and keeps the two in step by construction.
    */
   const [view, setView] = useState<"week" | "month">("week");
-  const [cursor, setCursor] = useState(() => startOfWeek(today));
+  // `/calendar?date=YYYY-MM-DD` (owner brief "Study Calendar Export", 2026-12-08): a subscribed
+  // calendar's event links here, and the page opens on that day's week. Read once, at mount; a
+  // missing or malformed date opens this week, as before.
+  const [cursor, setCursor] = useState(() =>
+    startOfWeek(linkedDate(window.location.search) ?? today),
+  );
   const range = useMemo(() => rangeForView(view, cursor), [view, cursor]);
 
   // The free page's read (OQ-25), for a student the map locks.

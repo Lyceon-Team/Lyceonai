@@ -14,6 +14,28 @@
  */
 import { reviewPoolSummaryResponseSchema } from "../../../../packages/shared/src/review-schema";
 import type { PageGroup } from "./types";
+import {
+  chicagoToday,
+  formatSatTestDate,
+  offeredSatTestDates,
+} from "../../../../shared/sat-test-dates";
+
+/**
+ * The two dates the "two dates chosen" shot ticks: the first two official dates after the
+ * REAL today, the same list and the same today the onboarding picker and the server use
+ * (2026-12-08 fix: the shot clicked 2026-11-07 and 2026-12-05, which stopped being offered once
+ * they passed). This harness drives a live server whose own date check cannot be moved from the
+ * browser, so the dates follow today rather than freezing it. Edge case: `SAT_TEST_DATES` must
+ * keep at least two future dates (it is maintained ahead of the College Board calendar).
+ */
+const [FIRST_OFFERED, SECOND_OFFERED] = offeredSatTestDates(chicagoToday()).map(
+  (d) => d.date,
+);
+if (FIRST_OFFERED === undefined || SECOND_OFFERED === undefined) {
+  throw new Error(
+    "sat-dates harness: fewer than two future SAT dates are listed",
+  );
+}
 
 /**
  * Recent-session rows with the long titles production shows (several skills chosen: the title is
@@ -130,17 +152,17 @@ export const SAT_DATES: PageGroup = {
     {
       id: "onboarding-two-dates",
       title:
-        "Onboarding: two dates chosen, then Done: the closed picker reads 'Sat, Nov 7, 2026 + 1 more'",
+        "Onboarding: two dates chosen, then Done: the closed picker reads '<the first date> + 1 more'",
       persona: "onboarding",
       route: "/profile/complete",
       waitFor: both(`[data-testid="${ONBOARDING}-trigger"]`),
       steps: [
         { click: both(`[data-testid="${ONBOARDING}-trigger"]`) },
-        { click: both(`[data-testid="${ONBOARDING}-date-2026-11-07"]`) },
-        { click: both(`[data-testid="${ONBOARDING}-date-2026-12-05"]`) },
+        { click: both(`[data-testid="${ONBOARDING}-date-${FIRST_OFFERED}"]`) },
+        { click: both(`[data-testid="${ONBOARDING}-date-${SECOND_OFFERED}"]`) },
         { click: both(`[data-testid="${ONBOARDING}-done"]`) },
       ],
-      expectText: "Sat, Nov 7, 2026 + 1 more",
+      expectText: `${formatSatTestDate(FIRST_OFFERED)} + 1 more`,
       fullPage: true,
       prototype: NO_PROTOTYPE,
     },
