@@ -1,0 +1,104 @@
+{
+  "question_id": "SATM23CL17A",
+  "skill_code": "Area and Volume",
+  "post_on": "2026-12-17",
+  "hook": {
+    "type": "puzzle",
+    "line": "A cone carved out of a cylinder. How much is left?",
+    "voice": "Here's a puzzle. Scoop a cone out of a cylinder. What's left over?"
+  },
+  "question_voice": "A cylinder with a cone taken out, same base and same height. We want the volume that remains.",
+  "signature_move": "Write the formula first, then substitute before you compute.",
+  "steps": [
+    {
+      "notepad": "cylinder: π(6²)(13) = 468π",
+      "voice": "Start with the cylinder. Thirty-six times thirteen is four sixty-eight pi."
+    },
+    {
+      "notepad": "cone: ⅓ · 468π = 156π",
+      "voice": "The cone has the same base and height, so it's one third of that. One fifty-six pi."
+    },
+    {
+      "notepad": "468π − 156π = 312π",
+      "voice": "Now take the cone away. Three twelve pi is left."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) 312π",
+    "voice": "Three twelve pi. That's C. Quick check: it's two thirds of the cylinder, and two thirds of four sixty-eight is three twelve."
+  },
+  "trap": {
+    "summary": "Answering with the cone's volume, 156π (A), instead of what's left.",
+    "notepad": [
+      "156π → A ✗",
+      "that's the cone you removed",
+      "468π − 156π = 312π ✓"
+    ],
+    "voice": "The trap is stopping at the cone. That's the part you took out, and it's sitting there as A."
+  },
+  "check": "π · 36 · 13 = 468π; 468π ÷ 3 = 156π; 468π − 156π = 312π = (2/3)(468π).",
+  "takeaway": "Same base and height: the cone is a third, so two thirds is left.",
+  "figure": {
+    "box": {
+      "x": [
+        -10,
+        13
+      ],
+      "y": [
+        -5,
+        18
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "cylinder",
+        "base": [
+          0,
+          0
+        ],
+        "r": 6,
+        "h": 13,
+        "ry": 2
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          6,
+          0
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "6",
+        "at": [
+          3,
+          -3.5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "13",
+        "at": [
+          8.6,
+          6.5
+        ]
+      },
+      {
+        "kind": "cone",
+        "base": [
+          0,
+          0
+        ],
+        "r": 6,
+        "h": 13,
+        "ry": 2,
+        "when": "step-2"
+      }
+    ]
+  }
+}

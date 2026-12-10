@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM23L6TEC",
+  "skill_code": "Percentages",
+  "post_on": "2026-12-14",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Marked up 40%, sold at a 9% loss. What was the discount…",
+    "voice": "Most people say forty-nine percent here. Are you sure?"
+  },
+  "question_voice": "A price goes up, then down, and ends below where it started. We need the discount.",
+  "signature_move": "Turn each percent change into a multiplier.",
+  "steps": [
+    {
+      "notepad": "wholesale = 100",
+      "voice": "Pick an easy wholesale price. Call it one hundred."
+    },
+    {
+      "notepad": "retail: 100 × 1.4 = 140",
+      "voice": "The markup takes it to one forty."
+    },
+    {
+      "notepad": "sale: 100 × 0.91 = 91",
+      "voice": "A nine percent loss means they sold it for ninety-one."
+    },
+    {
+      "notepad": "140 − 91 = 49 → 49/140 = 35%",
+      "voice": "That's forty-nine dollars off one forty. Divide, and you get thirty-five percent."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 35",
+    "voice": "Thirty-five. That's B. Quick check: one forty times point six five is ninety-one."
+  },
+  "trap": {
+    "summary": "Adding the percents, 40 + 9 = 49, and choosing D.",
+    "notepad": [
+      "40 + 9 = 49 → D ✗",
+      "the 35% comes off 140, not 100",
+      "49 ÷ 140 = 35% ✓"
+    ],
+    "voice": "The trap is adding forty and nine. The discount comes off the bigger retail price, so the percent is smaller."
+  },
+  "check": "Wholesale 100 → retail 140 → 35% off = 91, a 9% loss; 1.4 × 0.65 = 0.91.",
+  "takeaway": "Percents of different amounts don't add. Pick 100 and follow the dollars."
+}

@@ -65,6 +65,41 @@
       "post_on": "2026-12-13",
       "skill_code": "Nonlinear Functions",
       "hook_type": "puzzle"
+    },
+    {
+      "post_on": "2026-12-14",
+      "skill_code": "Percentages",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2026-12-15",
+      "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+      "hook_type": "speed"
+    },
+    {
+      "post_on": "2026-12-16",
+      "skill_code": "Linear Inequalities in One or Two Variables",
+      "hook_type": "contrarian"
+    },
+    {
+      "post_on": "2026-12-17",
+      "skill_code": "Area and Volume",
+      "hook_type": "puzzle"
+    },
+    {
+      "post_on": "2026-12-18",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "challenge"
+    },
+    {
+      "post_on": "2026-12-19",
+      "skill_code": "Right Triangles and Trigonometry",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2026-12-20",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "contrarian"
     }
   ]
 }

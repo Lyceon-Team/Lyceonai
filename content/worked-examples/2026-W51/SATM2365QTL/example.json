@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2365QTL",
+  "skill_code": "Linear Inequalities in One or Two Variables",
+  "post_on": "2026-12-16",
+  "hook": {
+    "type": "contrarian",
+    "line": "$37 + 6¢ a text, or $22 + 11¢. When is the first one cheaper?",
+    "voice": "Hot take: the cheap-looking plan isn't always cheaper. Can you find when it flips?"
+  },
+  "question_voice": "Two phone plans, and we want the text counts where the first one costs less.",
+  "signature_move": "Solve it like an equation; flip the sign when you multiply or divide by a negative.",
+  "steps": [
+    {
+      "notepad": "37 + 0.06t < 22 + 0.11t",
+      "voice": "Write it out. First plan's cost, less than the second plan's."
+    },
+    {
+      "notepad": "15 − 0.05t < 0",
+      "voice": "Subtract twenty-two and point one one t from both sides."
+    },
+    {
+      "notepad": "−0.05t < −15",
+      "voice": "Now move the fifteen over. Negative point oh five t is less than negative fifteen."
+    },
+    {
+      "notepad": "÷ (−0.05): flip → t > 300",
+      "voice": "Divide by a negative, and the sign flips. So t is more than three hundred."
+    }
+  ],
+  "answer": {
+    "letter": "D",
+    "notepad": "Answer: D) t > 300",
+    "voice": "More than three hundred texts. That's D. Quick check: at four hundred, it's sixty-one dollars against sixty-six."
+  },
+  "trap": {
+    "summary": "Dividing by −0.05 without flipping the sign and choosing A, t < 300.",
+    "notepad": [
+      "t < 300 → A ✗",
+      "÷ a negative flips the sign",
+      "t > 300 ✓"
+    ],
+    "voice": "The trap is forgetting to flip. Divide by a negative and keep the sign, and you land on A."
+  },
+  "check": "t = 400: 37 + 24 = 61 < 22 + 44 = 66; t = 100: 43 > 33. They tie at t = 300.",
+  "takeaway": "Dividing by a negative flips the inequality. Test a number to be sure."
+}
