@@ -7,7 +7,7 @@
  * plain English: published the day Dec 5 scores are released. What a college's middle 50% SAT
  * range is (25th to 75th percentile; BigFuture and the IPEDS glossary), where to find it
  * (BigFuture, College Navigator), what the federal figures count (enrolled first-time students
- * whose scores were used; section scores, with the share who submitted) and how to place a score
+ * whose scores were used, transfer students in a separate table since the 2025–26 survey; section scores, with the share who submitted) and how to place a score
  * against it (BigFuture's reach, match and safety). National percentiles are left to
  * /what-is-a-good-sat-score. The worked range (1250–1400) is labelled as made up. Edge case: the
  * plan named the Common Data Set as a second place to look; commondataset.org refuses automated
@@ -71,7 +71,7 @@ const post: ScheduledPostSpec = {
           },
           {
             type: "p",
-            text: "College Navigator, the federal college search tool from the National Center for Education Statistics, shows a college's 25th, 50th and 75th percentile scores when the college reports them. Colleges report them for enrolled first-time students, separately for Reading and Writing and for Math, along with how many students submitted scores.",
+            text: "College Navigator, the federal college search tool from the National Center for Education Statistics, shows a college's 25th, 50th and 75th percentile scores when the college reports them. Its figures are for first-time students who enrolled, separately for Reading and Writing and for Math, along with how many students submitted scores. In the federal survey, colleges report transfer students' scores in a separate table.",
             sources: [NCES_COLLEGE_NAVIGATOR, NCES_IPEDS_ADMISSIONS_2025],
           },
           {

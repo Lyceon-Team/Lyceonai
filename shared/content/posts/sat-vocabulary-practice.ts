@@ -122,7 +122,7 @@ const post: ScheduledPostSpec = {
           },
           {
             type: "p",
-            text: "A little each day beats one long session. Research on learning shows that practice spread out over time is remembered better than the same practice crammed together.",
+            text: "Spread your practice out instead of saving it for one long session. Research on learning shows that practice spread out over time is remembered better than the same practice crammed together.",
             sources: [CEPEDA_2006],
           },
           {
