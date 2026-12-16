@@ -1,0 +1,142 @@
+{
+  "question_id": "SATM2MAETC9",
+  "skill_code": "Right Triangles and Trigonometry",
+  "post_on": "2026-12-10",
+  "hook": {
+    "type": "puzzle",
+    "line": "tan M = 20/21 and the hypotenuse is 87. Shorter leg?",
+    "voice": "Here's a puzzle. One ratio and one long side. Can you find the short side?"
+  },
+  "question_voice": "A right triangle, a tangent ratio and the hypotenuse. We need the smaller leg.",
+  "signature_move": "Label the sides from the angle: opposite, adjacent, hypotenuse. Then pick the ratio (SOH CAH TOA).",
+  "steps": [
+    {
+      "notepad": "tan M = opp/adj = 20/21",
+      "voice": "Tangent is opposite over adjacent, so the legs are twenty to twenty-one."
+    },
+    {
+      "notepad": "20² + 21² = 841 = 29²",
+      "voice": "Twenty squared plus twenty-one squared is twenty-nine squared."
+    },
+    {
+      "notepad": "87 ÷ 29 = 3",
+      "voice": "Eighty-seven is three times twenty-nine."
+    },
+    {
+      "notepad": "legs: 60 and 63",
+      "voice": "So scale the legs by three. Sixty and sixty-three. The shorter is sixty."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) 60",
+    "voice": "Sixty. That's C. Quick check: sixty to sixty-three is still twenty to twenty-one."
+  },
+  "trap": {
+    "summary": "Reading the ratio's 20 as the side length and choosing A.",
+    "notepad": [
+      "20 → A ✗",
+      "20/21 is a ratio, not sides",
+      "× 3 → 60 ✓"
+    ],
+    "voice": "The trap is reading twenty as the side. It's only a ratio. The real sides are three times bigger, so A is too small."
+  },
+  "check": "60² + 63² = 3,600 + 3,969 = 7,569 = 87², and 60/63 = 20/21.",
+  "takeaway": "A ratio gives the shape. Scale it to the real side.",
+  "figure": {
+    "box": {
+      "x": [
+        -12,
+        74
+      ],
+      "y": [
+        -12,
+        70
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            63,
+            0
+          ],
+          [
+            0,
+            60
+          ]
+        ]
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          0,
+          0
+        ],
+        "a": [
+          6,
+          0
+        ],
+        "b": [
+          0,
+          6
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "P",
+        "at": [
+          -5,
+          -5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "M",
+        "at": [
+          67,
+          -5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "N",
+        "at": [
+          -5,
+          64
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "87",
+        "at": [
+          37,
+          36
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "63",
+        "at": [
+          31.5,
+          -7
+        ],
+        "when": "step-4"
+      },
+      {
+        "kind": "label",
+        "text": "60",
+        "at": [
+          -7,
+          30
+        ],
+        "when": "step-4"
+      }
+    ]
+  }
+}

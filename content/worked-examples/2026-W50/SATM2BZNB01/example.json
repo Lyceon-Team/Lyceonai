@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2BZNB01",
+  "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+  "post_on": "2026-12-08",
+  "hook": {
+    "type": "speed",
+    "line": "√(x + 7) = x − 5. Two answers, or just one?",
+    "voice": "Can you spot the real answer in ten seconds? Let's see."
+  },
+  "question_voice": "A square root equals a line, and we want every x that works.",
+  "signature_move": "Set the two equations equal and solve, or graph both and count where they cross.",
+  "steps": [
+    {
+      "notepad": "Graph both: count crossings",
+      "voice": "Fastest way: graph both sides in Desmos. They meet just once."
+    },
+    {
+      "notepad": "x + 7 = x² − 10x + 25",
+      "voice": "By hand, square both sides."
+    },
+    {
+      "notepad": "x² − 11x + 18 = 0",
+      "voice": "Move everything to one side."
+    },
+    {
+      "notepad": "(x − 2)(x − 9) = 0",
+      "voice": "It factors. x is two or nine."
+    },
+    {
+      "notepad": "x = 2: √9 = 3, not −3 ✗",
+      "voice": "Check both. At two, the left side is three and the right is negative three. Two is out."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 9",
+    "voice": "Nine. That's B. Quick check: the root of sixteen is four, and nine minus five is four."
+  },
+  "trap": {
+    "summary": "Keeping the extraneous root x = 2 from squaring and choosing C.",
+    "notepad": [
+      "2 and 9 → C ✗",
+      "squaring adds a fake root",
+      "only x = 9 checks ✓"
+    ],
+    "voice": "The trap is keeping both roots. Squaring can add a fake answer. Two and nine is C."
+  },
+  "check": "√(9 + 7) = 4 = 9 − 5; at x = 2, √9 = 3 but 2 − 5 = −3.",
+  "takeaway": "After squaring, plug every root back in."
+}

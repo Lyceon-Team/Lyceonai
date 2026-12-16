@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2AQ9TP9",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-11",
+  "hook": {
+    "type": "challenge",
+    "line": "h(t) = −3(t − 2)(t − 14). How high does the rocket go?",
+    "voice": "Bet you can find the top of this one without expanding anything. Ready?"
+  },
+  "question_voice": "A rocket's height is a parabola, and we want its highest point.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "Graph it: find the top point",
+      "voice": "Fastest way: graph it in Desmos and tap the highest point."
+    },
+    {
+      "notepad": "zeros: t = 2 and t = 14",
+      "voice": "By hand: the factors say it's zero at two and at fourteen."
+    },
+    {
+      "notepad": "top: t = (2 + 14) ÷ 2 = 8",
+      "voice": "The top sits halfway between them. Halfway between two and fourteen is eight."
+    },
+    {
+      "notepad": "h(8) = −3(6)(−6) = 108",
+      "voice": "Plug in eight. Negative three, times six, times negative six. One hundred eight."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 108",
+    "voice": "One hundred eight meters. That's B. Quick check: at seven or nine it's one hundred five, just below."
+  },
+  "trap": {
+    "summary": "Dropping the −3 and choosing D (6 × 6 = 36).",
+    "notepad": [
+      "6 × 6 = 36 → D ✗",
+      "don't drop the −3",
+      "−3 · 6 · (−6) = 108 ✓"
+    ],
+    "voice": "The trap is dropping the negative three. Six times six is thirty-six, and that's D. The negative three triples it."
+  },
+  "check": "Zeros at t = 2 and t = 14, so the vertex is at t = 8: h(8) = −3(6)(−6) = 108, and h(7) = h(9) = 105.",
+  "takeaway": "Factored form: the top is halfway between the zeros."
+}

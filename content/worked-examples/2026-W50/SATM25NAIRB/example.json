@@ -1,0 +1,119 @@
+{
+  "question_id": "SATM25NAIRB",
+  "skill_code": "Area and Volume",
+  "post_on": "2026-12-12",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "A cone with slant height 85 and radius 36. What's its volume?",
+    "voice": "Most people plug in the wrong height on this one. Will you?"
+  },
+  "question_voice": "A cone where we're handed the slanted side, not the straight-up height.",
+  "signature_move": "Write the formula first, then substitute before you compute.",
+  "steps": [
+    {
+      "notepad": "V = ⅓ · π · r² · h",
+      "voice": "Formula first: one third pi r squared h, where h is the straight-up height."
+    },
+    {
+      "notepad": "h² + 36² = 85²",
+      "voice": "The height, the radius and the slant make a right triangle."
+    },
+    {
+      "notepad": "h = √(7225 − 1296) = 77",
+      "voice": "Eighty-five squared minus thirty-six squared is five thousand nine hundred twenty-nine. Its root is seventy-seven."
+    },
+    {
+      "notepad": "⅓ · π · 1296 · 77 = 33264π",
+      "voice": "Substitute. A third of one thousand two hundred ninety-six is four hundred thirty-two, times seventy-seven."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 33264π",
+    "voice": "Thirty-three thousand two hundred sixty-four pi. That's A. Quick check: the height must be shorter than the slant, and it is."
+  },
+  "trap": {
+    "summary": "Using the slant height 85 as h and choosing C (36720π).",
+    "notepad": [
+      "h = 85 → C ✗",
+      "85 is the slant, not h",
+      "h = 77 → A ✓"
+    ],
+    "voice": "The trap is using eighty-five as the height. That's the slant. It gives C, which is too big."
+  },
+  "check": "77² + 36² = 5,929 + 1,296 = 7,225 = 85², and ⅓ · 1,296 · 77 = 33,264.",
+  "takeaway": "Slant height isn't height. Find h with the Pythagorean theorem.",
+  "figure": {
+    "box": {
+      "x": [
+        -44,
+        52
+      ],
+      "y": [
+        -18,
+        86
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "cone",
+        "base": [
+          0,
+          0
+        ],
+        "r": 36,
+        "h": 77,
+        "ry": 9
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          36,
+          0
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "36",
+        "at": [
+          18,
+          -14
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "85",
+        "at": [
+          26,
+          42
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          0,
+          77
+        ],
+        "dashed": true,
+        "when": "step-2"
+      },
+      {
+        "kind": "label",
+        "text": "h = 77",
+        "at": [
+          -15,
+          38
+        ],
+        "when": "step-3"
+      }
+    ]
+  }
+}

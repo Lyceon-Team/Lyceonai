@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM254AOLM",
+  "skill_code": "Linear Equations in One Variable",
+  "post_on": "2026-12-09",
+  "hook": {
+    "type": "contrarian",
+    "line": "3(2x + 7)/4 − 5 = x + 2. Is x really what they want?",
+    "voice": "Hot take: finding x is only half of this question. Agree?"
+  },
+  "question_voice": "A linear equation with a fraction, and they want an expression, not just x.",
+  "signature_move": "Distribute, collect like terms, then answer exactly what's asked.",
+  "steps": [
+    {
+      "notepad": "3(2x + 7) − 20 = 4x + 8",
+      "voice": "Clear the fraction first. Multiply every term by four."
+    },
+    {
+      "notepad": "6x + 21 − 20 = 4x + 8",
+      "voice": "Distribute the three. Six x plus twenty-one, minus twenty."
+    },
+    {
+      "notepad": "6x + 1 = 4x + 8 → x = 7/2",
+      "voice": "That's six x plus one. Move the x's over: two x is seven, so x is seven halves."
+    },
+    {
+      "notepad": "6x − 1 = 21 − 1 = 20",
+      "voice": "But they want six x minus one. Six times seven halves is twenty-one. Minus one, twenty."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 20",
+    "voice": "Twenty. That's B. Quick check: with seven halves, both sides equal five and a half."
+  },
+  "trap": {
+    "summary": "Stopping at x = 7/2 and choosing D, when the question asks for 6x − 1.",
+    "notepad": [
+      "x = 7/2 → D ✗",
+      "they asked for 6x − 1",
+      "6(7/2) − 1 = 20 ✓"
+    ],
+    "voice": "The trap is stopping at x. Seven halves is sitting right there as D, but it's not what they asked for."
+  },
+  "check": "x = 7/2: 3(14)/4 − 5 = 5.5 = 7/2 + 2, and 6(7/2) − 1 = 20.",
+  "takeaway": "Solve for x, then answer the question they asked."
+}

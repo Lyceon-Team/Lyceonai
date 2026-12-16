@@ -1,0 +1,178 @@
+{
+  "question_id": "SATM2RSHSVM",
+  "skill_code": "Right Triangles and Trigonometry",
+  "post_on": "2026-12-19",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Sides 10 and 17, and an altitude of 8. Area?",
+    "voice": "Most people multiply the two sides and halve it. Does that work here?"
+  },
+  "question_voice": "A triangle with two sides and the height to the third side. We want the area.",
+  "signature_move": "Label the sides from the angle: opposite, adjacent, hypotenuse. Then pick the ratio (SOH CAH TOA).",
+  "steps": [
+    {
+      "notepad": "PH² = 10² − 8² = 36 → PH = 6",
+      "voice": "The altitude makes two right triangles. On the left, ten squared minus eight squared is thirty-six. That's six."
+    },
+    {
+      "notepad": "HR² = 17² − 8² = 225 → 15",
+      "voice": "On the right, two eighty-nine minus sixty-four is two twenty-five. That's fifteen."
+    },
+    {
+      "notepad": "PR = 6 + 15 = 21",
+      "voice": "So the base is six plus fifteen, twenty-one."
+    },
+    {
+      "notepad": "½ · 21 · 8 = 84",
+      "voice": "Half of base times height. Half of twenty-one times eight, eighty-four."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 84",
+    "voice": "Eighty-four. That's B. Quick check: the two small triangles are twenty-four and sixty, and they add to eighty-four."
+  },
+  "trap": {
+    "summary": "Treating 10 and 17 as legs: ½ · 10 · 17 = 85 (C). The right angle is at H, not Q.",
+    "notepad": [
+      "½ · 10 · 17 = 85 → C ✗",
+      "10 and 17 aren't legs",
+      "base 21, height 8 → 84 ✓"
+    ],
+    "voice": "The trap is using ten and seventeen as legs. There's no right angle between them, so eighty-five, C, is off by one."
+  },
+  "check": "6² + 8² = 10², 8² + 15² = 17²; ½ · 6 · 8 + ½ · 15 · 8 = 24 + 60 = 84.",
+  "takeaway": "An altitude makes two right triangles. Find the base, then halve base times height.",
+  "figure": {
+    "box": {
+      "x": [
+        -3,
+        24
+      ],
+      "y": [
+        -4,
+        11
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            21,
+            0
+          ],
+          [
+            6,
+            8
+          ]
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          6,
+          8
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "dashed": true
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          6,
+          0
+        ],
+        "a": [
+          7.2,
+          0
+        ],
+        "b": [
+          6,
+          1.2
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "P",
+        "at": [
+          -1.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "R",
+        "at": [
+          22.5,
+          -1.5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "Q",
+        "at": [
+          6,
+          9.6
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "H",
+        "at": [
+          6,
+          -2
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "10",
+        "at": [
+          1.8,
+          5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "17",
+        "at": [
+          14.8,
+          5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "8",
+        "at": [
+          7,
+          4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "6",
+        "at": [
+          3,
+          -2
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "15",
+        "at": [
+          13.5,
+          -2
+        ],
+        "when": "step-2"
+      }
+    ]
+  }
+}

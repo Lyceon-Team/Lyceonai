@@ -1,0 +1,42 @@
+{
+  "question_id": "SATM2AK2MTM",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-20",
+  "hook": {
+    "type": "contrarian",
+    "line": "It quadruples every 6 hours. What happens in 9 hours…",
+    "voice": "Hot take: multiplying gets this one wrong. Want to see why?"
+  },
+  "question_voice": "Cells growing exponentially, and we want the growth factor over nine hours.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "every 9 h: 4^(9/6)",
+      "voice": "Put nine hours in for t. The exponent is nine over six."
+    },
+    {
+      "notepad": "9/6 = 3/2",
+      "voice": "Nine sixths is three halves."
+    },
+    {
+      "notepad": "4^(3/2) = (√4)³ = 2³ = 8",
+      "voice": "Four to the three halves. Square root of four is two, and two cubed is eight."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) 8",
+    "voice": "Eight. That's C. Quick check: four in six hours, then two more in three hours. Four times two is eight."
+  },
+  "trap": {
+    "summary": "Multiplying 4 by 1.5 instead of raising it to the 1.5 power, and choosing B, 6.",
+    "notepad": [
+      "4 × 1.5 = 6 → B ✗",
+      "the 1.5 is an exponent",
+      "4^1.5 = 8 ✓"
+    ],
+    "voice": "The trap is multiplying four by one and a half. Growth stacks as a power, so six, B, is too small."
+  },
+  "check": "P(t + 9) / P(t) = 4^(9/6) = 4^1.5 = 8; also 4 (first 6 h) × 4^(1/2) = 2 (next 3 h) = 8.",
+  "takeaway": "Growth over a stretch of time is a power, not a product."
+}

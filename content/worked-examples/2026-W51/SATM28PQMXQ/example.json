@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM28PQMXQ",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-18",
+  "hook": {
+    "type": "challenge",
+    "line": "g(x) = f(x + 3) − 7. What's the lowest g can go?",
+    "voice": "Bet you can find this minimum without expanding a thing. Ready?"
+  },
+  "question_voice": "g is a shifted copy of a parabola, and we want its lowest value.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "Graph g: tap the lowest point",
+      "voice": "Fastest way: graph g in Desmos and tap the bottom point."
+    },
+    {
+      "notepad": "vertex of f: x = 20 ÷ 4 = 5",
+      "voice": "By hand: find f's vertex. Negative b over two a. Twenty over four, that's five."
+    },
+    {
+      "notepad": "f(5) = 50 − 100 + 53 = 3",
+      "voice": "Plug in five. Fifty, minus a hundred, plus fifty-three. f's lowest value is three."
+    },
+    {
+      "notepad": "min g = 3 − 7 = −4",
+      "voice": "Sliding left doesn't change the bottom. Minus seven moves it down to negative four."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) −4",
+    "voice": "Negative four. That's A. Quick check: g of two is f of five, minus seven. Three minus seven."
+  },
+  "trap": {
+    "summary": "Stopping at f's minimum, 3, and choosing B; the −7 shifts it down.",
+    "notepad": [
+      "3 → B ✗",
+      "the − 7 moves it down",
+      "3 − 7 = −4 ✓"
+    ],
+    "voice": "The trap is stopping at three. That's f's minimum, and it's B. The minus seven still drops it."
+  },
+  "check": "f(x) = 2(x − 5)² + 3, so g(x) = 2(x − 2)² − 4 with minimum −4 at x = 2.",
+  "takeaway": "A shift inside moves the vertex sideways. Only the outside number moves it up or down."
+}

@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2EOWIPE",
+  "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+  "post_on": "2026-12-15",
+  "hook": {
+    "type": "speed",
+    "line": "A line just touches a parabola. Where exactly do they meet?",
+    "voice": "Can you find where these two touch in ten seconds? Let's see."
+  },
+  "question_voice": "A line touches a parabola at one point, and we want that point's y-value.",
+  "signature_move": "Set the two equations equal and solve, or graph both and count where they cross.",
+  "steps": [
+    {
+      "notepad": "Graph both: tap the touch point",
+      "voice": "Fastest way: graph both in Desmos and tap the point where they touch."
+    },
+    {
+      "notepad": "x² + 3x + 5 = 7x + 1",
+      "voice": "By hand, set the two right sides equal."
+    },
+    {
+      "notepad": "x² − 4x + 4 = 0",
+      "voice": "Move everything over. Minus four x, plus four."
+    },
+    {
+      "notepad": "(x − 2)² = 0 → x = 2",
+      "voice": "That's a perfect square, so x is two. One touch point, like it should be."
+    },
+    {
+      "notepad": "y = 7(2) + 1 = 15",
+      "voice": "Plug two into the line. Fourteen plus one is fifteen."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 15",
+    "voice": "Fifteen. That's A. Quick check: four plus six plus five is fifteen on the parabola too."
+  },
+  "trap": {
+    "summary": "Reading x = 4 off the −4x term and choosing D (7 · 4 + 1 = 29).",
+    "notepad": [
+      "x = 4 → 29 → D ✗",
+      "the 4 is a coefficient",
+      "x = 2 → 15 ✓"
+    ],
+    "voice": "The trap is grabbing the four from that middle term and plugging it in. That gives twenty-nine, which is D."
+  },
+  "check": "x² + 3x + 5 − (7x + 1) = (x − 2)², so the only meeting point is x = 2, y = 15 on both graphs.",
+  "takeaway": "Tangent means a double root. Solve, then plug x back in for y."
+}

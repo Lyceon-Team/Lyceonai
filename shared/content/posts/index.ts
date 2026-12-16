@@ -31,6 +31,12 @@ import sendSatScoresToColleges from "./send-sat-scores-to-colleges";
 import satTestStrategies from "./sat-test-strategies";
 import desmosOnTheSat from "./desmos-on-the-sat";
 import collegeBoardSecurityIncident from "./college-board-security-incident";
+import cancelSatScores from "./cancel-sat-scores";
+import satVsAct from "./sat-vs-act";
+import whenToTakeTheSat from "./when-to-take-the-sat";
+import satAccommodations from "./sat-accommodations";
+import satVocabularyPractice from "./sat-vocabulary-practice";
+import middle50SatScores from "./middle-50-sat-scores";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -59,4 +65,12 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   desmosOnTheSat,
   // News, out of cycle (2026-11-30)
   collegeBoardSecurityIncident,
+  // 2026-W50
+  cancelSatScores,
+  satVsAct,
+  whenToTakeTheSat,
+  // 2026-W51
+  satAccommodations,
+  satVocabularyPractice,
+  middle50SatScores,
 ];
