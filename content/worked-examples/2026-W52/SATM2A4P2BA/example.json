@@ -1,0 +1,42 @@
+{
+  "question_id": "SATM2A4P2BA",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-27",
+  "hook": {
+    "type": "puzzle",
+    "line": "Flip g over the x-axis, slide it 5 right. Where's the vertex now?",
+    "voice": "Here's a puzzle. Two moves on a parabola. Which one changes the height?"
+  },
+  "question_voice": "A parabola gets flipped and then shifted, and we want the new vertex's y-value.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "g: vertex (3, −18)",
+      "voice": "Read g's vertex straight off vertex form. Three, negative eighteen."
+    },
+    {
+      "notepad": "flip over x-axis: (3, 18)",
+      "voice": "Flipping over the x-axis changes the sign of y. Now it's positive eighteen."
+    },
+    {
+      "notepad": "5 right: (8, 18)",
+      "voice": "Sliding right only moves x. Three becomes eight, and y stays put."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 18",
+    "voice": "Eighteen. That's B. Quick check: h is negative two times x minus eight, squared, plus eighteen."
+  },
+  "trap": {
+    "summary": "Forgetting that the reflection flips the vertex's y, and choosing A, −18.",
+    "notepad": [
+      "−18 → A ✗",
+      "the flip changes y's sign",
+      "y = 18 ✓"
+    ],
+    "voice": "The trap is watching the slide and forgetting the flip. The slide leaves y alone, but the flip turns negative eighteen into eighteen."
+  },
+  "check": "h(x) = −g(x − 5) = −2(x − 8)² + 18, vertex (8, 18).",
+  "takeaway": "A flip over the x-axis negates y. A sideways slide only moves x."
+}

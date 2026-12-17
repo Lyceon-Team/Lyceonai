@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2OK5SH2",
+  "skill_code": "Percentages",
+  "post_on": "2026-12-21",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Up 25%, then down p%, and it ends 5% higher. What's p?",
+    "voice": "Most people just subtract and say twenty. Do you trust that?"
+  },
+  "question_voice": "A price goes up, comes back down, and still ends a bit above where it started. We need the drop.",
+  "signature_move": "Turn each percent change into a multiplier.",
+  "steps": [
+    {
+      "notepad": "start = 100",
+      "voice": "Pick an easy starting price. A hundred."
+    },
+    {
+      "notepad": "year 1: 100 × 1.25 = 125",
+      "voice": "Up twenty-five percent puts it at one twenty-five."
+    },
+    {
+      "notepad": "end: 100 × 1.05 = 105",
+      "voice": "It finishes five percent above the start, so a hundred and five."
+    },
+    {
+      "notepad": "125 → 105: 20 ÷ 125 = 16%",
+      "voice": "That's a twenty dollar drop, but out of one twenty-five. Twenty over one twenty-five is sixteen percent."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 16",
+    "voice": "Sixteen. That's B. Quick check: one twenty-five times point eight four is one oh five."
+  },
+  "trap": {
+    "summary": "Subtracting the percents, 25 − 5 = 20, and choosing C.",
+    "notepad": [
+      "25 − 5 = 20 → C ✗",
+      "the drop comes off 125, not 100",
+      "20 ÷ 125 = 16% ✓"
+    ],
+    "voice": "The trap is twenty-five minus five. The second change comes off one twenty-five, so the percent is smaller than twenty."
+  },
+  "check": "100 → 125 → 125 × 0.84 = 105; 1.25 × 0.84 = 1.05.",
+  "takeaway": "Each percent works on a different amount. Pick 100 and follow the dollars."
+}

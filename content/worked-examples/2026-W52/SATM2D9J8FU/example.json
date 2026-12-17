@@ -1,0 +1,166 @@
+{
+  "question_id": "SATM2D9J8FU",
+  "skill_code": "Area and Volume",
+  "post_on": "2026-12-26",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Slice the top off a cone. How big is the little cone?",
+    "voice": "Most people say it's a third of the whole cone. Is it?"
+  },
+  "question_voice": "A cone gets cut parallel to its base, and we want the volume of the small cone on top.",
+  "signature_move": "Write the formula first, then substitute before you compute.",
+  "steps": [
+    {
+      "notepad": "height: 21 − 14 = 7",
+      "voice": "The cut is fourteen up, so the little cone on top is seven tall."
+    },
+    {
+      "notepad": "7/21 = 1/3 → r = 9 × ⅓ = 3",
+      "voice": "Seven out of twenty-one is a third. Same shape, so its radius is a third of nine. Three."
+    },
+    {
+      "notepad": "V = ⅓π(3²)(7) = 21π",
+      "voice": "Now the cone formula. A third, times pi, times nine, times seven. Twenty-one pi."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 21π",
+    "voice": "Twenty-one pi. That's A. Quick check: the big cone is five sixty-seven pi, and five sixty-seven over twenty-seven is twenty-one."
+  },
+  "trap": {
+    "summary": "Scaling the volume by 1/3 instead of (1/3)³: 567π ÷ 3 = 189π (C).",
+    "notepad": [
+      "567π ÷ 3 = 189π → C ✗",
+      "volume scales by (⅓)³",
+      "567π ÷ 27 = 21π ✓"
+    ],
+    "voice": "The trap is shrinking the volume by just a third. Every length shrinks, so the volume drops by a third, cubed. One eighty-nine pi, C, is way too big."
+  },
+  "check": "Big cone ⅓π(81)(21) = 567π; (1/3)³ · 567π = 21π = ⅓π(9)(7).",
+  "takeaway": "Lengths scale by k, volumes by k³.",
+  "figure": {
+    "box": {
+      "x": [
+        -13,
+        17
+      ],
+      "y": [
+        -5,
+        24
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "cone",
+        "base": [
+          0,
+          0
+        ],
+        "r": 9,
+        "h": 21,
+        "ry": 2
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          9,
+          0
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "9",
+        "at": [
+          4.5,
+          -3.6
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          0,
+          21
+        ],
+        "dashed": true
+      },
+      {
+        "kind": "label",
+        "text": "21",
+        "at": [
+          -3,
+          10
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          -3,
+          14
+        ],
+        "to": [
+          3,
+          14
+        ],
+        "dashed": true
+      },
+      {
+        "kind": "segment",
+        "from": [
+          11,
+          0
+        ],
+        "to": [
+          11,
+          14
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "14",
+        "at": [
+          13.5,
+          7
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          11,
+          14
+        ],
+        "to": [
+          11,
+          21
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "7",
+        "at": [
+          13.5,
+          17.5
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "3",
+        "at": [
+          1.5,
+          15.8
+        ],
+        "when": "step-2"
+      }
+    ]
+  }
+}

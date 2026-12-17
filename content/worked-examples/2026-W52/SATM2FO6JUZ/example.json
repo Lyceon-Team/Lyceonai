@@ -1,0 +1,42 @@
+{
+  "question_id": "SATM2FO6JUZ",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2026-12-25",
+  "hook": {
+    "type": "challenge",
+    "line": "Put 2x² − 20x + 53 in vertex form. What's k?",
+    "voice": "I bet you can get k faster than completing the square. Want to try?"
+  },
+  "question_voice": "A quadratic we want in vertex form, and we only need the k.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "Desmos: tap the lowest point",
+      "voice": "Fastest way: graph it in Desmos and tap the lowest point. Its y-value is k."
+    },
+    {
+      "notepad": "x = −b ÷ 2a = 20 ÷ 4 = 5",
+      "voice": "By hand, the vertex sits at negative b over two a. Twenty over four. Five."
+    },
+    {
+      "notepad": "f(5) = 50 − 100 + 53 = 3",
+      "voice": "Plug five back in. Fifty, minus a hundred, plus fifty-three. Three."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 3",
+    "voice": "Three. That's A. Quick check: two times x minus five, squared, plus three expands back to the original."
+  },
+  "trap": {
+    "summary": "Reading the constant term, 53, as k and choosing D.",
+    "notepad": [
+      "53 → D ✗",
+      "53 is f(0), not the vertex",
+      "f(5) = 3 ✓"
+    ],
+    "voice": "The trap is grabbing fifty-three because it's already sitting at the end. That's where the graph crosses the y-axis, not the vertex."
+  },
+  "check": "2(x − 5)² + 3 = 2x² − 20x + 50 + 3 = 2x² − 20x + 53.",
+  "takeaway": "k is the vertex's y-value. Find x = −b ÷ 2a, then plug it in."
+}

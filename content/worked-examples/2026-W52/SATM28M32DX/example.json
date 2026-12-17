@@ -1,0 +1,142 @@
+{
+  "question_id": "SATM28M32DX",
+  "skill_code": "Right Triangles and Trigonometry",
+  "post_on": "2026-12-24",
+  "hook": {
+    "type": "puzzle",
+    "line": "tan R is 36/77 and ST is 72. How long is RS?",
+    "voice": "Here's a puzzle. One side and a tangent. Can you get the hypotenuse?"
+  },
+  "question_voice": "A right triangle, a tangent ratio and one side. We want the longest side.",
+  "signature_move": "Label the sides from the angle: opposite, adjacent, hypotenuse. Then pick the ratio (SOH CAH TOA).",
+  "steps": [
+    {
+      "notepad": "tan R = opp/adj = 36/77",
+      "voice": "Stand at R. Tangent is opposite over adjacent, so the sides go thirty-six to seventy-seven."
+    },
+    {
+      "notepad": "ST = 72 = 2 × 36 → scale 2",
+      "voice": "S T is across from R, and seventy-two is double thirty-six. Everything doubles."
+    },
+    {
+      "notepad": "36² + 77² = 7225 = 85²",
+      "voice": "The small version's long side: thirty-six squared plus seventy-seven squared is eighty-five squared."
+    },
+    {
+      "notepad": "RS = 2 × 85 = 170",
+      "voice": "Double eighty-five. One seventy."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) 170",
+    "voice": "One seventy. That's C. Quick check: seventy-two squared plus one fifty-four squared is twenty-eight thousand nine hundred, and that's one seventy squared."
+  },
+  "trap": {
+    "summary": "Doubling 77 and choosing B, 154: that is RT, the side next to R, not the hypotenuse.",
+    "notepad": [
+      "2 × 77 = 154 → B ✗",
+      "154 is RT, next to R",
+      "2 × 85 = 170 ✓"
+    ],
+    "voice": "The trap is doubling seventy-seven and stopping. That's R T, the side next to R, not the long side."
+  },
+  "check": "RT = 154, ST = 72: 72² + 154² = 5184 + 23716 = 28900 = 170²; tan R = 72/154 = 36/77.",
+  "takeaway": "Get the ratio's sides, scale them, then find the one they asked for.",
+  "figure": {
+    "box": {
+      "x": [
+        -24,
+        176
+      ],
+      "y": [
+        -22,
+        92
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            154,
+            0
+          ],
+          [
+            0,
+            72
+          ]
+        ]
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          0,
+          0
+        ],
+        "a": [
+          10,
+          0
+        ],
+        "b": [
+          0,
+          10
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "T",
+        "at": [
+          -12,
+          -12
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "R",
+        "at": [
+          164,
+          -12
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "S",
+        "at": [
+          -12,
+          82
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "72",
+        "at": [
+          -14,
+          36
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "154",
+        "at": [
+          77,
+          -14
+        ],
+        "when": "step-2"
+      },
+      {
+        "kind": "label",
+        "text": "170",
+        "at": [
+          86,
+          48
+        ],
+        "when": "answer"
+      }
+    ]
+  }
+}
