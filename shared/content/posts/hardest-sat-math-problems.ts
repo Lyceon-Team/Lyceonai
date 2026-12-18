@@ -41,7 +41,7 @@ const post: ScheduledPostSpec = {
     intro: [
       {
         type: "p",
-        text: "Scores from the December 5 SAT came out on December 18. If your Math score is the one you want to move, the hardest questions are where to look. The next test is March 6, 2027, 73 days away. Here's what College Board says top scorers can do, with problems we wrote for practice.",
+        text: "Scores from the December 5 SAT came out on December 18. If you already get the easier Math questions right, the hardest ones are the next set to practice. The next test is March 6, 2027, 73 days away. Here's what College Board says top scorers can do, with problems we wrote for practice.",
         sources: [CB_SCORE_RELEASE_DATES, CB_SAT_DATES, CB_SKILLS_INSIGHT],
       },
     ],

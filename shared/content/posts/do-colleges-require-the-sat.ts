@@ -104,7 +104,7 @@ const post: ScheduledPostSpec = {
           },
           {
             type: "p",
-            text: "BigFuture's college profiles give a quick first look. On a college's Admissions tab, the Application Requirements list shows SAT/ACT Scores as either Required or Considered if submitted.",
+            text: "BigFuture's college profiles give a quick first look. On a college's Admissions tab, the Application Requirements list shows how the college treats SAT/ACT scores. Purdue's list says Required. The University of Vermont's says Considered if submitted.",
             sources: [BIGFUTURE_PROFILE_REQUIRED, BIGFUTURE_PROFILE_CONSIDERED],
           },
           {
