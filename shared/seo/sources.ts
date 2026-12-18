@@ -507,3 +507,39 @@ export const NCES_COLLEGE_NAVIGATOR: Source = {
   label: "National Center for Education Statistics: College Navigator",
   url: "https://nces.ed.gov/collegenavigator/",
 };
+
+// Content pipeline sources (batch 2026-W52). Each page was fetched on 2026-12-16 and the quoted
+// text found on it; the quotes are in the claim inventory's "Content pipeline sources (batch
+// 2026-W52)" table.
+
+/** Skills Insight: what students in each Math score band (band 7: 680–800) can typically do. */
+export const CB_SKILLS_INSIGHT: Source = {
+  label: "College Board: Skills Insight for the SAT Suite",
+  url: "https://satsuite.collegeboard.org/media/pdf/skills-insight-digital-sat-suite.pdf",
+};
+
+/** BigFuture: test-optional, test-flexible and test-blind policies; policies vary and change. */
+export const BIGFUTURE_TEST_OPTIONAL: Source = {
+  label: "College Board BigFuture: what is test optional?",
+  url: "https://bigfuture.collegeboard.org/plan-for-college/apply-to-college/what-is-test-optional",
+};
+
+/** BigFuture: College Board's list of colleges that require SAT or ACT scores; "This list changes frequently". */
+export const BIGFUTURE_COLLEGES_REQUIRING_SAT: Source = {
+  label: "College Board BigFuture: colleges that require SAT or ACT scores",
+  url: "https://bigfuture.collegeboard.org/plan-for-college/find-your-fit/what-colleges-require-SAT",
+};
+
+/** A BigFuture college profile whose Application Requirements show "SAT/ACT Scores: Required". */
+export const BIGFUTURE_PROFILE_REQUIRED: Source = {
+  label:
+    "College Board BigFuture: a college admissions profile (Purdue University)",
+  url: "https://bigfuture.collegeboard.org/colleges/purdue-university/admissions",
+};
+
+/** A BigFuture college profile whose Application Requirements show "SAT/ACT Scores: Considered if submitted". */
+export const BIGFUTURE_PROFILE_CONSIDERED: Source = {
+  label:
+    "College Board BigFuture: a college admissions profile (University of Vermont)",
+  url: "https://bigfuture.collegeboard.org/colleges/university-of-vermont/admissions",
+};
