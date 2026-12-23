@@ -89,7 +89,39 @@ changed, or why not. One revision round: an item still not approved is carried t
 
 | Item | Finding | Response | Commit |
 | --- | --- | --- | --- |
-| `slug` | The finding. | Fixed: what changed. | abc1234 |
+| `sat-english-learner-supports` | Cover embedded Math text-to-speech; distinguish EL supports from disability accommodations; keep the School Day scope. R11: head CI is red. | Fixed: all four supports are listed, with the difference from accommodations, the SAT School Day only scope, the state-contract caveat and the handbook as a source. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-command-of-evidence-questions` | R2/R10: textual scope is wider than picking a quotation. R11: head CI is red. | Fixed: textual evidence now supports, strengthens or weakens a claim or hypothesis; a quotation is one type. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `help-your-teen-prepare-for-the-sat` | Keep registration in the student's account; add the January accommodations deadline. R11: head CI is red. | Fixed: the student registers in their own account, and the Jan 15 accommodations deadline for Mar 6 is added, linking `sat-accommodations`. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-percentage-problems` | No plan defect. R11: head CI is red. | No plan change needed. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-transitions-questions` | No plan defect. R11: head CI is red. | No plan change needed. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `homeschool-sat` | Scope the registration and code instructions to SAT Weekend. R11: head CI is red. | Fixed: scoped to weekend testing; SAT School Day is named as a separate route through a participating school or district. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-student-produced-response` | Keep digital input distinct from paper grid shading. R11: head CI is red. | Fixed: the row says typing answers in Bluebook, not the paper test's grid. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-text-structure-and-purpose-questions` | No plan defect. R11: head CI is red. | No plan change needed. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `how-to-review-sat-practice-tests` | R2/R3: name My Practice, Score Details, Review. R7: keep the error log with a worked original example. R11: head CI is red. | Fixed: both are in the row, which links `bluebook-sat-practice-tests` and does not repeat its steps. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-quadratic-questions` | No universal claim that graphing is faster. R11: head CI is red. | Fixed: replaced by one original problem worked by algebra and by graphing. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-burnout` | R1/R2: source or reframe the rest-day, scale-back and burnout-sign guidance; remove the claim that motivation dips. R11: head CI is red. | Fixed: days off and lighter weeks are framed as practical suggestions, burnout signs and score claims are out unless sourced, and the motivation claim is removed. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-cross-text-connections` | No plan defect. R11: head CI is red. | No plan change needed. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+| `sat-circle-questions` | Separate reference-sheet formulas from the ones taught. R11: head CI is red. | Fixed: the row separates them. R11: not fixed here; see the note on R11 below. | 1a3bb9d7 |
+
+**P1 (calendar).** Fixed in 1a3bb9d7: the calendar and the dates note now cover only the SAT Weekend events they
+track, and the January accommodations deadlines (Jan 15 for Mar 6; Jan 11, 19 and 25 for SAT School
+Day) are listed with their College Board source, read 2026-12-23.
+
+**R11 (head CI).** Not fixed here: neither cause is in this pull request, which changes only this folder.
+
+- Date-bound tests expired after Dec 5. The same tests fail on `main` at `4043ee7b`:
+  [ci](https://github.com/Lyceon-Team/Lyceonai/actions/runs/49780087618/job/153361024353) and [pg](https://github.com/Lyceon-Team/Lyceonai/actions/runs/49780087618/job/153361024226).
+  #1562 fixed them on `cleanup`; the fix is not yet on `main` or `social` (#1563 is `cleanup` into `main`).
+- The link check times out on `https://nces.ed.gov/collegenavigator/`, a source used by an existing
+  post, not by this plan ([ci](https://github.com/Lyceon-Team/Lyceonai/actions/runs/51091059968/job/157761366247)). It timed out again on 2026-12-23.
+
+**Gates run locally, 2026-12-23.** Pass: build, SEO output, the content tests (171), Vale. Fail: lychee, on
+the one link above (70 of 72 OK, 1 excluded, 1 timeout).
+
+**2026-12-23: not marked ready.** The audit gives a verdict for each slot but none for the item `plan`, which
+the review-record check requires before a plan is ready ("the Codex audit has no verdict for plan").
+Only Codex writes that row. Next step: Codex re-audits this head with one `plan` row, then the revise
+routine runs again.
 
 ## 4. Karl decision
 
