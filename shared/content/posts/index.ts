@@ -37,6 +37,8 @@ import whenToTakeTheSat from "./when-to-take-the-sat";
 import satAccommodations from "./sat-accommodations";
 import satVocabularyPractice from "./sat-vocabulary-practice";
 import middle50SatScores from "./middle-50-sat-scores";
+import satSchoolDay from "./sat-school-day";
+import satInferenceQuestions from "./sat-inference-questions";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -73,4 +75,7 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   satAccommodations,
   satVocabularyPractice,
   middle50SatScores,
+  // 2026-W53
+  satSchoolDay,
+  satInferenceQuestions,
 ];
