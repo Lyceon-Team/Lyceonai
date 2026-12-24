@@ -32,6 +32,20 @@
  * so the notice is asked for a Resume as for a Start.
  */
 import type { PageGroup } from "./types";
+import {
+  chicagoToday,
+  offeredSatTestDates,
+} from "../../../../shared/sat-test-dates";
+
+/**
+ * The free calendar's test date: the next official date after the REAL today, which the live
+ * server's own "not in the past" check accepts (2026-12-08 fix: the step filled "2026-12-05",
+ * refused once it passed).
+ */
+const NEXT_TEST_DATE = offeredSatTestDates(chicagoToday())[0]?.date;
+if (NEXT_TEST_DATE === undefined) {
+  throw new Error("ui-55 harness: no future SAT date is listed");
+}
 
 const PAID_WEEK = {
   desktop: '[data-testid="calendar-week-grid"]',
@@ -326,7 +340,7 @@ export const UI_55: PageGroup = {
             desktop: '[data-testid="calendar-free-test-date"]',
             mobile: '[data-testid="calendar-free-test-date"]',
           },
-          value: "2026-12-05",
+          value: NEXT_TEST_DATE,
         },
         {
           fill: {

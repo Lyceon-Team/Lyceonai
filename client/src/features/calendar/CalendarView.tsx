@@ -112,6 +112,7 @@ import {
   ShowFilters,
   StudentCalendarHeader,
 } from "./components/StudentChrome";
+import { CalendarSyncCard } from "./components/CalendarSync";
 import type { DayActions } from "./components/DayMenu";
 import { SetupPopup, type SetupAnswers } from "./components/SetupPopup";
 import { SettingsSheet, type SettingsDraft } from "./components/SettingsSheet";
@@ -764,6 +765,9 @@ export function CalendarView({
             {/* No "Your schedule" summary here (Karl's ruling on production QA 2026-10-07,
                 item 11(e), amending SCL-211's panel list): the schedule is read and changed
                 in the Edit schedule sheet, whose live readout is the same sentence. */}
+            {/* Calendar subscription (owner brief "Study Calendar Export", 2026-12-08). The
+                card reads its own state and renders nothing for an under-13 account. */}
+            <CalendarSyncCard />
             <ShowFilters
               filters={filters}
               onToggle={(tone, next) =>

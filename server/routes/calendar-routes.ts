@@ -46,6 +46,8 @@ import {
   launchBodySchema,
   profileReadResponseSchema,
   completedStudyProfile,
+  type CalendarFeedIssueResponse,
+  type CalendarFeedStatusResponse,
 } from "@lyceon/shared";
 import { logger } from "../logger";
 import { logRejectedRequest, routeOf } from "../lib/validation-log";
@@ -79,6 +81,14 @@ import {
   type LaunchFailure,
 } from "../services/calendar/launch-service";
 import { liveLaunchDeps } from "../services/calendar/launch-deps";
+import {
+  calendarFeedCreatedAt,
+  issueCalendarFeed,
+  revokeCalendarFeed,
+} from "../lib/calendar-feed-tokens";
+import { calendarFeedRefusal } from "../services/calendar/feed-service";
+import { CALENDAR_FEED_PATH } from "./public-calendar-feed-routes";
+import { siteUrlFromEnv } from "../lib/notifications/templates";
 
 export const calendarRouter = Router();
 
@@ -97,6 +107,13 @@ const planRegenerateRateLimit = singleBucketRateLimit(
 const dayRegenerateRateLimit = singleBucketRateLimit(
   CALENDAR_DAY_REGENERATE_BUCKET,
   "calendar_day_regenerate",
+);
+
+/** Making or resetting the subscription link (owner brief 2026-12-08), seeded by `20261213000000`. */
+export const CALENDAR_FEED_ISSUE_BUCKET = "calendar_feed_issue";
+const feedIssueRateLimit = singleBucketRateLimit(
+  CALENDAR_FEED_ISSUE_BUCKET,
+  "calendar_feed_issue",
 );
 
 // ── The response shapes (§8.2) ──────────────────────────────────────────────
@@ -1127,5 +1144,114 @@ calendarRouter.post("/acknowledge", async (req: Request, res: Response) => {
     return res.status(200).json({ ok: true, requestId: req.requestId });
   } catch (error) {
     return sendServerError(res, "acknowledge", error, req.requestId);
+  }
+});
+
+// ── The subscription link (owner brief "Study Calendar Export", 2026-12-08) ──
+
+/**
+ * @spec [owner brief "Study Calendar Export" (2026-12-08): "Sync to your calendar", "Reset link:
+ *        rotating the token makes the old URL stop working immediately", "Losing entitlement or
+ *        deleting the account turns the feed off"; owner rulings of 2026-12-08 (SCL-291):
+ *        students 13+ only] | @implemented [2026-12-08]
+ *
+ * plain English: GET says whether the student has a live link (and since when), never the link,
+ * and refuses exactly whom POST and the feed refuse (`feedAllowed`; spec audit 2026-12-08).
+ * POST makes one, revoking any live link first, and is the ONLY response that ever carries the
+ * URL: the server keeps a hash, so it cannot show it again. DELETE turns the link off and is
+ * allowed even without `calendar_access` (a lapsed student may still switch it off). That last
+ * point is a design choice NOT among Karl's rulings of 2026-12-08: it only ever removes access,
+ * and it is put to him for ratification on the pull request (SCL-291 IS 4). Making a
+ * link runs the SAME `calendarFeedRefusal` the feed runs on every fetch, so the button and the
+ * feed cannot disagree about who may have one: a student under 13, of unknown age or with a
+ * deletion requested gets 403 `CALENDAR_FEED_UNAVAILABLE`; without `calendar_access`, the
+ * calendar's own 402.
+ */
+/**
+ * The one answer to "may this student have a link", shared by GET and POST: the SAME
+ * `calendarFeedRefusal` the public feed runs on every fetch. Without `calendar_access`, the
+ * calendar's own 402; under 13, unknown age, deletion requested or not a student, 403
+ * `CALENDAR_FEED_UNAVAILABLE`. Returns true when the caller may go on.
+ */
+async function feedAllowed(
+  req: Request,
+  res: Response,
+  studentId: string,
+): Promise<boolean> {
+  const refused = await calendarFeedRefusal(studentId);
+  if (refused === null) return true;
+  if (refused === "not_entitled") return entitledOrDenied(req, res, false);
+  logger.info(
+    "CALENDAR_ROUTES",
+    "feed_refused",
+    "calendar sync is not available to this caller",
+    { reason: refused, path: req.path, requestId: req.requestId },
+  );
+  sendError(
+    res,
+    403,
+    "Calendar sync isn't available for this account.",
+    "CALENDAR_FEED_UNAVAILABLE",
+    req.requestId,
+  );
+  return false;
+}
+
+calendarRouter.get("/feed", async (req: Request, res: Response) => {
+  const caller = callerOf(req, res);
+  if (caller === null) return;
+  try {
+    if (!(await feedAllowed(req, res, caller.studentId))) return;
+    const createdAt = await calendarFeedCreatedAt(caller.studentId);
+    const body: CalendarFeedStatusResponse =
+      createdAt === null
+        ? { status: "none" }
+        : { status: "active", created_at: createdAt };
+    return res.status(200).json(body);
+  } catch (error) {
+    return sendServerError(res, "feed_status", error, req.requestId);
+  }
+});
+
+calendarRouter.post(
+  "/feed",
+  feedIssueRateLimit,
+  async (req: Request, res: Response) => {
+    const caller = callerOf(req, res);
+    if (caller === null) return;
+    try {
+      if (!(await feedAllowed(req, res, caller.studentId))) return;
+      const siteUrl = siteUrlFromEnv();
+      if (!siteUrl) {
+        return sendServerError(
+          res,
+          "feed_issue",
+          new Error("PUBLIC_SITE_URL is not configured"),
+          req.requestId,
+        );
+      }
+      const issued = await issueCalendarFeed(caller.studentId, req.requestId);
+      const body: CalendarFeedIssueResponse = {
+        status: "active",
+        created_at: issued.createdAt,
+        url: `${siteUrl}${CALENDAR_FEED_PATH}?t=${issued.token}`,
+      };
+      res.set("Cache-Control", "no-store");
+      return res.status(201).json(body);
+    } catch (error) {
+      return sendServerError(res, "feed_issue", error, req.requestId);
+    }
+  },
+);
+
+calendarRouter.delete("/feed", async (req: Request, res: Response) => {
+  const caller = callerOf(req, res);
+  if (caller === null) return;
+  try {
+    await revokeCalendarFeed(caller.studentId, req.requestId);
+    const body: CalendarFeedStatusResponse = { status: "none" };
+    return res.status(200).json(body);
+  } catch (error) {
+    return sendServerError(res, "feed_revoke", error, req.requestId);
   }
 });
