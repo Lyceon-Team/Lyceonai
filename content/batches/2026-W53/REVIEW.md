@@ -105,7 +105,8 @@ changed, or why not. One revision round: an item still not approved is carried t
 
 | Item | Finding | Response | Commit |
 | --- | --- | --- | --- |
-| `slug` | The finding. | Fixed: what changed. | abc1234 |
+| `sat-school-day` | R11: head CI red (`ci`, `pg`); three blog links and the diagnostic CTA not verified live. | No content change needed. `pg` failed because tests A8 and A8b pinned December 5, 2026, a date that had passed; the fix on `main` (#1563) is merged in. `ci` failed on a College Navigator timeout, a link in another post. Both jobs pass on e6f1ef85: [CI run 51805020434](https://github.com/Lyceon-Team/Lyceonai/actions/runs/51805020434). Lychee rerun 2026-12-25: 83 links, 82 OK, 0 errors, 1 excluded. Live checks 2026-12-25, all 200: <https://lyceon.ai/blog/send-sat-scores-to-colleges>, <https://lyceon.ai/blog/sat-accommodations>, <https://lyceon.ai/blog/when-to-take-the-sat>, <https://lyceon.ai/login?mode=signup&next=%2Fpractice%2Fdiagnostic>. | af9f3453 |
+| `sat-inference-questions` | R11: same red CI; vocabulary link and diagnostic CTA not verified live. R2: the framework doesn't prescribe the four-step workflow, so label it as the article's suggested method. | Fixed: a paragraph now opens "How to work through one": "College Board says the right answer follows from the information in the text. The steps below are one way to find it. They're our suggestion, not College Board's instructions." The framework backs the first sentence (p. 130: "The conclusion in the key follows from the information in the stimulus text"); the quote is in the claim inventory. The steps are unchanged. CI is green as above. Live checks 2026-12-25, both 200: <https://lyceon.ai/blog/sat-vocabulary-practice> and the CTA. | e6f1ef85 |
 
 ## 4. Karl decision
 
