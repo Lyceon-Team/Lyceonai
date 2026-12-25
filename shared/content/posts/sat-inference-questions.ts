@@ -8,7 +8,9 @@
  * logically completes a short text) and how to support an answer from the text alone, 66 days
  * before the Mar 6 test (Dec 30 → Mar 6: 1 + 31 + 28 + 6 = 66). Both practice items are written
  * for this post and their facts are made up; no official question is reproduced. Every SAT fact
- * is College Board's (Assessment Framework v4, pp. 51, 56, 126, 129–131). No Lyceon claim.
+ * is College Board's (Assessment Framework v4, pp. 51, 56, 126, 129–131). The four steps in "How to
+ * work through one" are this post's own suggestion and say so; the framework cited there backs the
+ * principle (p. 130), not the steps. No Lyceon claim.
  */
 import {
   CB_ASSESSMENT_FRAMEWORK,
@@ -74,6 +76,11 @@ const post: ScheduledPostSpec = {
         heading: "How to work through one",
         level: 2,
         blocks: [
+          {
+            type: "p",
+            text: "College Board says the right answer follows from the information in the text. The steps below are one way to find it. They're our suggestion, not College Board's instructions.",
+            sources: [CB_ASSESSMENT_FRAMEWORK],
+          },
           {
             type: "ul",
             items: [
