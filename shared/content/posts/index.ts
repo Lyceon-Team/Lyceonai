@@ -40,6 +40,8 @@ import middle50SatScores from "./middle-50-sat-scores";
 import satRhetoricalSynthesisQuestions from "./sat-rhetorical-synthesis-questions";
 import hardestSatMathProblems from "./hardest-sat-math-problems";
 import doCollegesRequireTheSat from "./do-colleges-require-the-sat";
+import satSchoolDay from "./sat-school-day";
+import satInferenceQuestions from "./sat-inference-questions";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -80,4 +82,7 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   satRhetoricalSynthesisQuestions,
   hardestSatMathProblems,
   doCollegesRequireTheSat,
+  // 2026-W53
+  satSchoolDay,
+  satInferenceQuestions,
 ];

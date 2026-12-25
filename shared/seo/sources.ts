@@ -543,3 +543,43 @@ export const BIGFUTURE_PROFILE_CONSIDERED: Source = {
     "College Board BigFuture: a college admissions profile (University of Vermont)",
   url: "https://bigfuture.collegeboard.org/colleges/university-of-vermont/admissions",
 };
+
+// Content pipeline sources (batch 2026-W53). Each page was fetched on 2026-12-23 and the quoted
+// text found on it; the quotes are in the claim inventory's "Content pipeline sources (batch
+// 2026-W53)" table.
+
+/** The 2026-27 SAT School Day Student Guide: format, testing windows, devices, away students, free score sends. */
+export const CB_SCHOOL_DAY_GUIDE: Source = {
+  label: "College Board: SAT School Day Student Guide 2026-27",
+  url: "https://satsuite.collegeboard.org/media/pdf/sat-school-day-student-guide.pdf",
+};
+
+/** SAT School Day beside SAT Weekend: who gives the test, who registers students, how scores are canceled. */
+export const CB_SCHOOL_DAY_COMPARISON: Source = {
+  label: "College Board: comparing SAT Weekend and SAT School Day",
+  url: "https://satsuite.collegeboard.org/k12-educators/educator-experience/comparing-sat-weekend-school-day",
+};
+
+/** Free score sends on a school day: during exam setup or within three days after testing. */
+export const CB_SENDING_SCHOOL_DAY: Source = {
+  label: "College Board: sending scores from SAT School Day",
+  url: "https://satsuite.collegeboard.org/scores/sending-sat-scores/school-day",
+};
+
+/** Canceling School Day scores: ask school staff, within five days of the test. */
+export const CB_CANCEL_SCHOOL_DAY: Source = {
+  label: "College Board: canceling your SAT School Day scores",
+  url: "https://satsuite.collegeboard.org/scores/sending-sat-scores/additional/canceling-sat-scores-school-day",
+};
+
+/** Homeschooled students and students testing at another school: ask at least four weeks before the window. */
+export const CB_AWAY_STUDENTS: Source = {
+  label: "College Board: homeschooled and away students",
+  url: "https://satsuite.collegeboard.org/in-school-assessments/homeschooled-away-students",
+};
+
+/** Fee waivers are for weekend testing only; School Day leaves the two weekend tests untouched. */
+export const BIGFUTURE_FEE_WAIVERS: Source = {
+  label: "College Board BigFuture: fee waivers and reductions",
+  url: "https://bigfuture.collegeboard.org/for-parents/planning-for-college/fee-waivers-reductions",
+};
