@@ -310,7 +310,7 @@ function Chevron({ direction }: { direction: "left" | "right" }): JSX.Element {
 
 // ── Right panel ──────────────────────────────────────────────────────────────
 
-const PANEL_H2 =
+export const PANEL_H2 =
   "m-0 font-lyc-serif text-[19px] font-semibold text-lyc-ink-strong";
 
 /** Monday-first single letters, as the prototype's mini month draws them. */

@@ -38,7 +38,10 @@ import { AuthSessionMissingError } from "@supabase/supabase-js";
 import type { Express } from "express";
 import "../utils/securityTestUtils";
 
-const { getUserCalls } = vi.hoisted(() => ({ getUserCalls: { count: 0 } }));
+const { getUserCalls, qotdRuns } = vi.hoisted(() => ({
+  getUserCalls: { count: 0 },
+  qotdRuns: { count: 0 },
+}));
 
 // The Auth server: every request here carries no session, so getUser answers as it does in
 // production for a cookie-less scheduler call.
@@ -66,6 +69,44 @@ vi.mock("../../apps/api/src/lib/supabase-server", () => ({
     from: () => ({ insert: async () => ({ error: null }) }),
   },
 }));
+
+// The QOTD job behind the cron-secret route. Left real, it filled the schedule over the network
+// (Supabase, the deploy hook, owner alerts), so the test's duration was the network's: it timed out
+// at 5s on cleanup → main (#1563). This test is about the session middleware, not the job, so the
+// job answers at once and counts its runs; the 200 and the count prove the request passed the
+// secret check and reached the handler, which the old test never asserted.
+vi.mock("../../server/services/qotd/qotd-health", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../server/services/qotd/qotd-health")>();
+  const runMonitoredQotdSchedule: typeof actual.runMonitoredQotdSchedule =
+    async () => {
+      qotdRuns.count += 1;
+      return {
+        summary: {
+          today: "2026-10-05",
+          days: [],
+          skippedBanned: 0,
+          skippedLetterReference: 0,
+          skippedStemRepeatsPassage: 0,
+          skippedUnreadable: 0,
+          replaced: [],
+          sweptLedgerRows: 0,
+          deploy: "skipped_no_hook",
+        },
+        health: {
+          horizon: {
+            today: "2026-10-05",
+            today_covered: true,
+            runs_out_on: "2026-10-12",
+            horizon: 7,
+          },
+          raised: [],
+          recovered: false,
+        },
+      };
+    };
+  return { ...actual, runMonitoredQotdSchedule };
+});
 
 process.env.NODE_ENV = "test";
 
@@ -149,6 +190,7 @@ describe("internal routes skip the user-session middleware", () => {
   beforeEach(() => {
     warn.mockClear();
     getUserCalls.count = 0;
+    qotdRuns.count = 0;
   });
 
   it("presence: a user route with no session logs jwt_validation and answers 401", async () => {
@@ -173,9 +215,14 @@ describe("internal routes skip the user-session middleware", () => {
   });
 
   it("a cron-secret internal route with its secret: no session lookup", async () => {
-    await request(app)
+    const res = await request(app)
       .get("/api/internal/qotd-schedule")
       .set("Authorization", `Bearer ${process.env.CRON_SECRET}`);
+    // Presence first: the secret was accepted and the handler ran, so "no lookup" below is about a
+    // request that really went through the app, not one turned away before it.
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, job: "qotd_schedule" });
+    expect(qotdRuns.count).toBe(1);
     expect(getUserCalls.count).toBe(0);
     expect(jwtValidationEvents()).toEqual([]);
   });
@@ -200,6 +247,7 @@ describe("internal routes skip the user-session middleware", () => {
   it("no internal route opened: a cron route without its secret is 404", async () => {
     const res = await request(app).get("/api/internal/qotd-schedule");
     expect(res.status).toBe(404);
+    expect(qotdRuns.count).toBe(0);
   });
 
   it("the skip is the internal prefix only: /api/internalx still runs the session middleware", async () => {

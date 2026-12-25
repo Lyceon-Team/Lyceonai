@@ -232,18 +232,62 @@ END $$;
 --    "WHERE skill && ... ORDER BY distance LIMIT n" form filters the index's ef_search
 --    candidates and comes back short; curriculum_chunks_search must not.
 -- ---------------------------------------------------------------------------
+--
+-- DETERMINISM (2026-12-09, #1563). R3 is only a test if the bare form really comes back short
+-- here, and that rested on two things nothing pinned: the planner picking the HNSW ordered scan,
+-- and pgvector >= 0.8's `hnsw.iterative_scan` being off. On the pgvector/pgvector:pg17 image CI
+-- pulls (a floating tag) the bare form returned all 3, so the P3 plant passed R3 (2026-12-08:
+-- red only on R4's tie-break, by chance; 2026-12-09: green). Setting iterative_scan server-wide
+-- reproduces that exactly. So both are now pinned for this transaction, and R3-control asserts
+-- the premise itself: the brief's bare form, run under these exact settings, must come back
+-- short. If an image ever stops reproducing the short read, the gate fails here, loudly, rather
+-- than letting P3 through.
+-- ---------------------------------------------------------------------------
 DROP INDEX public.curriculum_chunks_skills_idx, public.curriculum_chunks_active_idx;
 SET LOCAL enable_seqscan = off;
+SET LOCAL enable_bitmapscan = off;
+SET LOCAL enable_sort = off;         -- the plan that returns rows in distance order is the HNSW scan
 SET LOCAL hnsw.ef_search = 10;
+DO $$
+BEGIN
+  -- pgvector >= 0.8 only; older versions have no iterative scan to turn off.
+  IF current_setting('hnsw.iterative_scan', true) IS NOT NULL THEN
+    SET LOCAL hnsw.iterative_scan = off;
+  END IF;
+END $$;
+-- The brief's bare form, verbatim from the P3 plant in curriculum-chunks.mutations.sh.
+CREATE FUNCTION pg_temp.bare_search(
+  p_query_embedding extensions.vector(768), p_skill_codes text[], p_limit integer
+) RETURNS TABLE (id uuid, content text, skill_codes text[], provenance text,
+                 surface_gate text, content_type text, score double precision)
+LANGUAGE sql STABLE SET search_path = public, extensions, pg_temp AS $fn$
+  SELECT c.id, c.content, c.skill_codes, c.provenance, c.surface_gate, c.content_type,
+         1 - (c.embedding OPERATOR(extensions.<=>) p_query_embedding) AS score
+  FROM public.curriculum_chunks c
+  WHERE c.status = 'active' AND c.skill_codes && p_skill_codes
+  ORDER BY c.embedding OPERATOR(extensions.<=>) p_query_embedding
+  LIMIT p_limit;
+$fn$;
 DO $$
 DECLARE n integer;
 BEGIN
+  SELECT count(*) INTO n FROM pg_temp.bare_search(pg_temp.axis(1), ARRAY['Linear equations in one variable'], 3);
+  IF n >= 3 THEN PERFORM pg_temp.fail('R3-control the bare ORDER BY/LIMIT form returned ' || n
+       || ' of 3 under the pinned HNSW conditions; R3 below would prove nothing'); END IF;
   SELECT count(*) INTO n FROM public.curriculum_chunks_search(pg_temp.axis(1), ARRAY['Linear equations in one variable'], 3);
   IF n <> 3 THEN PERFORM pg_temp.fail('R3 limit 3 returned ' || n || ' on-skill chunk(s); 3 active ones exist'); END IF;
-  RAISE NOTICE 'OK R3 limit 3 -> 3 on-skill chunks past 80 nearer off-skill ones';
+  RAISE NOTICE 'OK R3 limit 3 -> 3 on-skill chunks past 80 nearer off-skill ones (the bare form returns fewer here)';
 END $$;
 RESET enable_seqscan;
+RESET enable_bitmapscan;
+RESET enable_sort;
 RESET hnsw.ef_search;
+DO $$
+BEGIN
+  IF current_setting('hnsw.iterative_scan', true) IS NOT NULL THEN
+    RESET hnsw.iterative_scan;
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- R4 determinism: identical requests return identical chunks in identical order, including

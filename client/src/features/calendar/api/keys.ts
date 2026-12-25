@@ -61,4 +61,11 @@ export const calendarKeys = {
    */
   guardianRange: (studentId: string, from: string, to: string) =>
     ["calendar", "guardian", studentId, from, to] as const,
+
+  /**
+   * GET /api/calendar/feed (owner brief "Study Calendar Export", 2026-12-08): whether the
+   * student has a live subscription link. Under the `calendar` prefix so a sign-out reset
+   * clears it; outside `range`, because no plan write changes it.
+   */
+  feed: () => ["calendar", "feed"] as const,
 } as const;

@@ -983,6 +983,58 @@ export async function readAccountabilityDays(request: {
   return { today: range.today, days: built.days };
 }
 
+// ── The subscription-feed read (owner brief 2026-12-08) ─────────────────────
+
+/**
+ * @spec [owner brief "Study Calendar Export" (2026-12-08): "Read through the same derivation the
+ *        student calendar UI uses. No second derivation."; Doc-05F_V1.0 §15 ("default
+ *        today…+13"), R-08-02 (rolling horizon), R-08-04] | @implemented [2026-12-08]
+ *
+ * plain English: the SAME assembly and the SAME allocator as the student's calendar, over the
+ * window the student's calendar opens on by default — the student's own today, in their
+ * calendar zone, through the configured horizon. Like the guardian and accountability reads it
+ * generates nothing: a calendar app polling a link is not the student opening their calendar
+ * (R-08-04). Returns the effective SAT date too, for the feed's test-day event. A student with
+ * no finished setup comes back as `null` (the feed is then valid and empty).
+ */
+export async function readFeedDays(request: {
+  student_id: string;
+  now?: Date;
+}): Promise<{
+  today: string;
+  days: CalendarDay[];
+  test_date: string | null;
+} | null> {
+  const [config, stored] = await Promise.all([
+    loadCalendarConfig(),
+    readStudyProfile(request.student_id),
+  ]);
+  const profile = completedStudyProfile(stored);
+  if (profile === null) return null;
+  const from = localTodayIn(profile.timezone, request.now);
+  const to = addDaysToLocalDate(from, config.horizonDays - 1);
+  const range = await assembleRange(
+    request.student_id,
+    profile,
+    from,
+    to,
+    request.now,
+    undefined,
+  );
+  const built = buildCalendarRange({
+    today: range.today,
+    days: range.days,
+    units: range.units,
+    launches: range.launches,
+    linked_sessions: range.linkedSessions,
+  });
+  return {
+    today: range.today,
+    days: built.days,
+    test_date: profile.target_exam_date,
+  };
+}
+
 // ── The guardian read (§16, sheet item 14) ──────────────────────────────────
 
 /**

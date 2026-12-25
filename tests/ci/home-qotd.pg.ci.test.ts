@@ -1241,10 +1241,7 @@ describe.skipIf(!PG_AVAILABLE)(
         const to = sent.map((s) => s.to).sort();
         // PROMPTED said yes earlier in this file (A5) and has not answered on this day.
         expect(to).toEqual(
-          [
-            `${MAILED}@example.test`,
-            `${PROMPTED}@example.test`,
-          ].sort(),
+          [`${MAILED}@example.test`, `${PROMPTED}@example.test`].sort(),
         );
         const daily = sent.find((s) => s.to === `${MAILED}@example.test`);
         // Karl, 2026-10-14: "SAT Question of the Day" first; no streak yet, so the domain. The
@@ -1846,14 +1843,41 @@ describe.skipIf(!PG_AVAILABLE)(
       }
     });
 
+    /**
+     * The test dates A8 and A8b use, DERIVED from the database's own today (2026-12-08 fix: they
+     * pinned "2026-12-05" and failed the day it passed). `study_profile_today()` is the day the
+     * effective-date trigger and the morning roll use (Chicago), and the write's boundary check
+     * reads the same day; offsets of a month keep every date clear of a midnight between the two.
+     */
+    async function datesFromDbToday(): Promise<{
+      today: string;
+      sooner: string;
+      later: string;
+      passed: string;
+    }> {
+      const { addDaysToLocalDate } =
+        await import("../../packages/shared/src/calendar/time");
+      const r = await pg.query<{ today: string }>(
+        `SELECT public.study_profile_today()::text AS today`,
+      );
+      const today = r.rows[0]?.today;
+      if (today === undefined)
+        throw new Error("study_profile_today() returned no row");
+      return {
+        today,
+        sooner: addDaysToLocalDate(today, 30),
+        later: addDaysToLocalDate(today, 120),
+        passed: addDaysToLocalDate(today, -30),
+      };
+    }
+
     // ── A8 ─────────────────────────────────────────────────────────────────
     it("A8: several dates stored through the one write; the effective date is the closest future one; setup stays outstanding", async () => {
       const { upsertStudyProfile, readStudyProfile } =
         await import("../../server/services/calendar/profile-service");
       const { completedStudyProfile } =
         await import("../../packages/shared/src/calendar/profile");
-      const later = "2027-05-01";
-      const sooner = "2026-12-05";
+      const { sooner, later, passed } = await datesFromDbToday();
       const written = await upsertStudyProfile(DATES, {
         target_exam_dates: [later, sooner],
         idempotency_key: randomUUID(),
@@ -1880,10 +1904,10 @@ describe.skipIf(!PG_AVAILABLE)(
       try {
         await pg.query(
           `UPDATE public.student_study_profile
-              SET target_exam_dates = ARRAY['2026-10-03'::date, $2::date],
-                  target_exam_date = '2026-10-03'::date
+              SET target_exam_dates = ARRAY[$3::date, $2::date],
+                  target_exam_date = $3::date
             WHERE student_id = $1`,
-          [DATES, later],
+          [DATES, later, passed],
         );
       } finally {
         await pg.query(`SET session_replication_role = origin`);
@@ -1894,7 +1918,7 @@ describe.skipIf(!PG_AVAILABLE)(
       expect(Number(moved.rows[0]?.n)).toBeGreaterThanOrEqual(1);
       const rolled = await readStudyProfile(DATES);
       expect(rolled?.target_exam_date).toBe(later);
-      expect(rolled?.target_exam_dates).toEqual(["2026-10-03", later]);
+      expect(rolled?.target_exam_dates).toEqual([passed, later]);
 
       // A setup write (with the schedule) completes setup and keeps the dates.
       const setup = await upsertStudyProfile(DATES, {
@@ -1905,7 +1929,7 @@ describe.skipIf(!PG_AVAILABLE)(
       expect(setup.ok).toBe(true);
       const done = await readStudyProfile(DATES);
       expect(done?.setup_completed_at).not.toBeNull();
-      expect(done?.target_exam_dates).toEqual(["2026-10-03", later]);
+      expect(done?.target_exam_dates).toEqual([passed, later]);
 
       // A write without the schedule cannot complete setup. A target score alone is a goal
       // write since ruling 1 (Karl, 2026-10-13: the score is saved from onboarding and Settings
@@ -1927,8 +1951,7 @@ describe.skipIf(!PG_AVAILABLE)(
     it("A8b: the calendar's setup and schedule bodies carry the date list with the schedule", async () => {
       const { upsertStudyProfile, readStudyProfile } =
         await import("../../server/services/calendar/profile-service");
-      const sooner = "2026-12-05";
-      const later = "2027-05-01";
+      const { sooner, later } = await datesFromDbToday();
       const schedule = {
         study_days_mask: 62,
         daily_minutes: 30,

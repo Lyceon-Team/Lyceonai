@@ -53,7 +53,7 @@ const CALENDAR_ROOT = "/api/calendar" as const;
  * Karl 2026-10-05: no `console.*` in student client code, no replacement logger). The thrown
  * message names the resource only, never the body, which on this surface holds a student's plan.
  */
-async function parsed<T>(
+export async function parsed<T>(
   response: Response,
   schema: {
     safeParse: (value: unknown) =>

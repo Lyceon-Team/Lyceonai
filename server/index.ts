@@ -63,6 +63,7 @@ import accountDeletionRoutes from "./routes/account-deletion-routes";
 import publicPricingRoutes from "./routes/public-pricing-routes";
 import publicQotdRoutes from "./routes/public-qotd-routes";
 import publicQotdEmailRoutes from "./routes/public-qotd-email-routes";
+import publicCalendarFeedRoutes from "./routes/public-calendar-feed-routes";
 import publicGuardianDigestEmailRoutes from "./routes/public-guardian-digest-email-routes";
 import publicReviewAskEmailRoutes from "./routes/public-review-ask-email-routes";
 import publicEmailKeepPostedRoutes from "./routes/public-email-keep-posted-routes";
@@ -638,6 +639,16 @@ app.use("/api/public/email", publicEmailKeepPostedRoutes);
 // CSRF: it reads no cookie or session; the SCL-202 hashed-IP ledger bounds it.
 // CSRF_EXEMPT_REASON: no ambient credential is read; rate-limited on the anonymous ledger (owner Step 0 decision, 2026-10-05).
 app.use("/api/public/cookie-consent", cookieConsentRoutes);
+
+// Study calendar subscription feed (UNAUTHENTICATED BY DESIGN — owner brief "Study Calendar
+// Export", 2026-12-08, and Karl's ruling on it the same day: the secret-URL feed is an allowed
+// calendar read, SCL-291). GET only, and it writes nothing. The only authority is the
+// 256-bit random token in the QUERY (never the path: the request logger writes req.path), looked
+// up by its SHA-256; every fetch re-checks student, 13+, no deletion and calendar_access, and
+// answers anything else 404. Rate-limited per feed (`calendar_feed_fetch`), not per IP: calendar
+// providers fetch from shared IPs. `globalRateLimiter` above still applies (1000/IP/15min).
+// CSRF_EXEMPT_REASON: GET with no side effects; no cookie or session is read; the only authority is the secret token in the URL.
+app.use("/api/public/calendar", publicCalendarFeedRoutes);
 
 // Billing Routes (for parent subscription payments)
 app.use("/api/billing", billingRoutes);
