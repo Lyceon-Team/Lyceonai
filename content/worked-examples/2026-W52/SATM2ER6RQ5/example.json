@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2ER6RQ5",
+  "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+  "post_on": "2026-12-22",
+  "hook": {
+    "type": "speed",
+    "line": "y = x² − 4x + k meets y = 2x − 5 once. What's k?",
+    "voice": "Think you can find k in ten seconds? Let's see."
+  },
+  "question_voice": "A parabola with a k in it, and a line. We want the k that makes them meet just once.",
+  "signature_move": "Set the two equations equal and solve, or graph both and count where they cross.",
+  "steps": [
+    {
+      "notepad": "Desmos: slide k until they touch",
+      "voice": "Fastest way: put k on a slider in Desmos and drag it until the curve just kisses the line."
+    },
+    {
+      "notepad": "x² − 4x + k = 2x − 5",
+      "voice": "By hand, set the two right sides equal."
+    },
+    {
+      "notepad": "x² − 6x + (k + 5) = 0",
+      "voice": "Move it all to one side. Minus six x, plus k plus five."
+    },
+    {
+      "notepad": "one solution: 36 − 4(k + 5) = 0",
+      "voice": "One solution means the discriminant is zero."
+    },
+    {
+      "notepad": "k + 5 = 9 → k = 4",
+      "voice": "So k plus five is nine. That makes k four."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) 4",
+    "voice": "Four. That's C. Quick check: x squared minus six x plus nine is x minus three, squared. One touch, at three."
+  },
+  "trap": {
+    "summary": "Stopping at k + 5 = 9 and choosing D, 9.",
+    "notepad": [
+      "k + 5 = 9 → 9 → D ✗",
+      "9 is k + 5, not k",
+      "k = 9 − 5 = 4 ✓"
+    ],
+    "voice": "The trap is stopping at nine. That's k plus five, not k, and it's sitting right there as D."
+  },
+  "check": "k = 4: x² − 6x + 9 = (x − 3)² = 0, so x = 3; y = 9 − 12 + 4 = 1 and y = 6 − 5 = 1.",
+  "takeaway": "Exactly one solution means the discriminant is zero. Then solve for what they asked."
+}

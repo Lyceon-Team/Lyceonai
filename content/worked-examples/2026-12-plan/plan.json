@@ -100,6 +100,61 @@
       "post_on": "2026-12-20",
       "skill_code": "Nonlinear Functions",
       "hook_type": "contrarian"
+    },
+    {
+      "post_on": "2026-12-21",
+      "skill_code": "Percentages",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2026-12-22",
+      "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+      "hook_type": "speed"
+    },
+    {
+      "post_on": "2026-12-23",
+      "skill_code": "Linear Equations in One Variable",
+      "hook_type": "contrarian"
+    },
+    {
+      "post_on": "2026-12-24",
+      "skill_code": "Right Triangles and Trigonometry",
+      "hook_type": "puzzle"
+    },
+    {
+      "post_on": "2026-12-25",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "challenge"
+    },
+    {
+      "post_on": "2026-12-26",
+      "skill_code": "Area and Volume",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2026-12-27",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "puzzle"
+    },
+    {
+      "post_on": "2026-12-28",
+      "skill_code": "Percentages",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2026-12-29",
+      "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+      "hook_type": "speed"
+    },
+    {
+      "post_on": "2026-12-30",
+      "skill_code": "Linear Equations in One Variable",
+      "hook_type": "contrarian"
+    },
+    {
+      "post_on": "2026-12-31",
+      "skill_code": "Right Triangles and Trigonometry",
+      "hook_type": "puzzle"
     }
   ]
 }

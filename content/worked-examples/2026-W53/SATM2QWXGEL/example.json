@@ -1,0 +1,135 @@
+{
+  "question_id": "SATM2QWXGEL",
+  "skill_code": "Area and Volume",
+  "post_on": "2027-01-02",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "A cone: slant 26, radius 10. What's its volume?",
+    "voice": "Most people plug in twenty-six as the height. Should you?"
+  },
+  "question_voice": "A cone where we're given the slant and the radius, and we want how much it holds.",
+  "signature_move": "Write the formula first, then substitute before you compute.",
+  "steps": [
+    {
+      "notepad": "h² + 10² = 26²",
+      "voice": "The height, the radius and the slant make a right triangle. The slant is the long side."
+    },
+    {
+      "notepad": "h² = 676 − 100 = 576 → h = 24",
+      "voice": "Six seventy-six minus a hundred is five seventy-six. The height is twenty-four."
+    },
+    {
+      "notepad": "V = ⅓π(10²)(24)",
+      "voice": "Now the cone formula, with the real height. A third, times pi, times a hundred, times twenty-four."
+    },
+    {
+      "notepad": "V = ⅓π(2400) = 800π",
+      "voice": "That's a third of twenty-four hundred pi. Eight hundred pi."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 800π",
+    "voice": "Eight hundred pi. That's B. Quick check: ten, twenty-four, twenty-six is just five, twelve, thirteen, doubled."
+  },
+  "trap": {
+    "summary": "Using the slant height 26 as the height: ⅓π(100)(26) = 2600π/3 (C).",
+    "notepad": [
+      "⅓π(100)(26) → C ✗",
+      "26 is the slant, not the height",
+      "h = 24 → 800π ✓"
+    ],
+    "voice": "The trap is using twenty-six as the height. That's the slant, along the side. The height goes straight up the middle, and it's shorter."
+  },
+  "check": "10² + 24² = 100 + 576 = 676 = 26²; ⅓π(100)(24) = 800π.",
+  "takeaway": "Slant height isn't height. Find the height with the Pythagorean theorem first.",
+  "figure": {
+    "box": {
+      "x": [
+        -14,
+        18
+      ],
+      "y": [
+        -6,
+        27
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "cone",
+        "base": [
+          0,
+          0
+        ],
+        "r": 10,
+        "h": 24,
+        "ry": 2.4
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          10,
+          0
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "10",
+        "at": [
+          5,
+          -4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "26",
+        "at": [
+          8.5,
+          13.5
+        ]
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          0,
+          24
+        ],
+        "dashed": true,
+        "when": "step-1"
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          0,
+          0
+        ],
+        "a": [
+          1.8,
+          0
+        ],
+        "b": [
+          0,
+          1.8
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "24",
+        "at": [
+          -3.5,
+          12
+        ],
+        "when": "step-2"
+      }
+    ]
+  }
+}

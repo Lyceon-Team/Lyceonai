@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2P8ECAX",
+  "skill_code": "Percentages",
+  "post_on": "2026-12-28",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Marked up 60%, then 25% off, and it sells for $54. What did it cost?",
+    "voice": "Most people net it to thirty-five percent and divide. Would you?"
+  },
+  "question_voice": "A price gets marked up, then knocked down, and we know where it lands. We need the starting cost.",
+  "signature_move": "Turn each percent change into a multiplier.",
+  "steps": [
+    {
+      "notepad": "cost = c",
+      "voice": "Call the wholesale cost c."
+    },
+    {
+      "notepad": "c × 1.6 × 0.75 = 54",
+      "voice": "Up sixty percent is times one point six. A quarter off keeps three quarters. Multiply both."
+    },
+    {
+      "notepad": "1.6 × 0.75 = 1.2 → 1.2c = 54",
+      "voice": "One point six times point seven five is one point two. So one point two c is fifty-four."
+    },
+    {
+      "notepad": "c = 54 ÷ 1.2 = 45",
+      "voice": "Divide. Fifty-four over one point two is forty-five."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) $45",
+    "voice": "Forty-five dollars. That's B. Quick check: forty-five up sixty percent is seventy-two, and a quarter off seventy-two is fifty-four."
+  },
+  "trap": {
+    "summary": "Netting the percents, 60 − 25 = 35, then 54 ÷ 1.35 = 40 and choosing A.",
+    "notepad": [
+      "54 ÷ 1.35 = 40 → A ✗",
+      "the 25% is off the bigger price",
+      "54 ÷ 1.2 = 45 ✓"
+    ],
+    "voice": "The trap is netting it to thirty-five percent up. The discount comes off the bigger price, so overall it's only twenty percent up."
+  },
+  "check": "45 × 1.6 = 72; 72 × 0.75 = 54.",
+  "takeaway": "Multiply the multipliers. Never add or subtract the percents."
+}

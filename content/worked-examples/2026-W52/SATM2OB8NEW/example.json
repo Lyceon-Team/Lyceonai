@@ -1,0 +1,42 @@
+{
+  "question_id": "SATM2OB8NEW",
+  "skill_code": "Linear Equations in One Variable",
+  "post_on": "2026-12-23",
+  "hook": {
+    "type": "contrarian",
+    "line": "One minus sign in −4(x + 2) decides x. Can you find it?",
+    "voice": "Hot take: the hardest part here is a single minus sign. Want to see?"
+  },
+  "question_voice": "A linear equation with two sets of brackets, and we want x.",
+  "signature_move": "Distribute, collect like terms, then answer exactly what's asked.",
+  "steps": [
+    {
+      "notepad": "10x − 15 − 4x − 8",
+      "voice": "Distribute. Five times the first bracket, then minus four times the second. Minus four times plus two is minus eight."
+    },
+    {
+      "notepad": "6x − 23 = 3x − 21",
+      "voice": "Collect it. Six x minus twenty-three on the left, three x minus twenty-one on the right."
+    },
+    {
+      "notepad": "3x = 2 → x = 2/3",
+      "voice": "Take three x off and add twenty-three. Three x is two, so x is two thirds."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 2/3",
+    "voice": "Two thirds. That's B. Quick check: both sides come out to negative nineteen."
+  },
+  "trap": {
+    "summary": "Writing −4(x + 2) as −4x + 2, which gives 3x = −8 and choice A, −8/3.",
+    "notepad": [
+      "−4x + 2 → x = −8/3 → A ✗",
+      "the −4 hits the 2 too",
+      "−4x − 8 → x = 2/3 ✓"
+    ],
+    "voice": "The trap is giving the minus four to x and forgetting the two. Do that and you land on negative eight thirds, A."
+  },
+  "check": "x = 2/3: 5(−5/3) − 4(8/3) = −25/3 − 32/3 = −19; 3(2/3 − 7) = 2 − 21 = −19.",
+  "takeaway": "A negative in front of brackets multiplies every term inside."
+}

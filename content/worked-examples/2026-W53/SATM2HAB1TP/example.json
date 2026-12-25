@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2HAB1TP",
+  "skill_code": "Linear Equations in One Variable",
+  "post_on": "2026-12-30",
+  "hook": {
+    "type": "contrarian",
+    "line": "No solution isn't a dead end here. Which a makes it happen…",
+    "voice": "Hot take: the whole question hangs on the four x. Want to see why?"
+  },
+  "question_voice": "An equation with a letter a in it, and we want the a that makes it impossible to solve.",
+  "signature_move": "Distribute, collect like terms, then answer exactly what's asked.",
+  "steps": [
+    {
+      "notepad": "3ax − 2a + 4x + 20",
+      "voice": "Distribute. a times the first bracket, plus four times the second."
+    },
+    {
+      "notepad": "(3a + 4)x + (20 − 2a)",
+      "voice": "Group the x terms. The x has three a plus four in front of it."
+    },
+    {
+      "notepad": "no solution: 3a + 4 = 13",
+      "voice": "No solution means the x parts match and the constants don't. So three a plus four has to be thirteen."
+    },
+    {
+      "notepad": "3a = 9 → a = 3",
+      "voice": "Three a is nine, so a is three."
+    },
+    {
+      "notepad": "20 − 6 = 14 ≠ −7 ✓",
+      "voice": "And the constants really don't match. Fourteen on one side, negative seven on the other."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 3",
+    "voice": "Three. That's B. Quick check: it turns into thirteen x plus fourteen against thirteen x minus seven, and those never meet."
+  },
+  "trap": {
+    "summary": "Matching 3a to 13 without the 4x from the second bracket, a = 13/3, and choosing C.",
+    "notepad": [
+      "3a = 13 → 13/3 → C ✗",
+      "4(x + 5) adds 4x too",
+      "3a + 4 = 13 → a = 3 ✓"
+    ],
+    "voice": "The trap is matching three a to thirteen and forgetting the four x. That lands on thirteen thirds, C."
+  },
+  "check": "a = 3: 3(3x − 2) + 4(x + 5) = 13x + 14, and 13x + 14 = 13x − 7 has no solution.",
+  "takeaway": "No solution: the x terms match and the constants don't."
+}
