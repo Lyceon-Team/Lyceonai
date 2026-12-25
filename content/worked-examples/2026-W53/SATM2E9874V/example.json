@@ -1,0 +1,143 @@
+{
+  "question_id": "SATM2E9874V",
+  "skill_code": "Right Triangles and Trigonometry",
+  "post_on": "2026-12-31",
+  "hook": {
+    "type": "puzzle",
+    "line": "sin P is 7/25 and the perimeter is 112. How long is QR?",
+    "voice": "Here's a puzzle. One sine and a perimeter. Can you find a side?"
+  },
+  "question_voice": "A right triangle where we know a sine ratio and the perimeter, and we want one of the legs.",
+  "signature_move": "Label the sides from the angle: opposite, adjacent, hypotenuse. Then pick the ratio (SOH CAH TOA).",
+  "steps": [
+    {
+      "notepad": "sin P = opp/hyp = 7/25",
+      "voice": "Stand at P. Sine is opposite over hypotenuse, so Q R is seven parts and the long side is twenty-five."
+    },
+    {
+      "notepad": "25² − 7² = 576 = 24²",
+      "voice": "The other leg: twenty-five squared minus seven squared is five seventy-six. That's twenty-four squared."
+    },
+    {
+      "notepad": "7k + 24k + 25k = 56k = 112",
+      "voice": "All three sides make fifty-six parts, and the perimeter is one twelve."
+    },
+    {
+      "notepad": "k = 2 → QR = 7 × 2 = 14",
+      "voice": "So each part is two. Q R is seven parts. Fourteen."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) 14",
+    "voice": "Fourteen. That's A. Quick check: fourteen, forty-eight and fifty add to one twelve, and fourteen over fifty is seven over twenty-five."
+  },
+  "trap": {
+    "summary": "Scaling the 24 instead, the side next to P, and choosing C, 48.",
+    "notepad": [
+      "24 × 2 = 48 → C ✗",
+      "48 is PR, next to P",
+      "QR is across from P ✓"
+    ],
+    "voice": "The trap is grabbing forty-eight. That's P R, the side touching P. Sine wants the side across from P."
+  },
+  "check": "QR = 14, PR = 48, PQ = 50: 14² + 48² = 196 + 2304 = 2500 = 50²; 14 + 48 + 50 = 112; sin P = 14/50 = 7/25.",
+  "takeaway": "Get the side ratio, scale it to the perimeter, then pick the side across from the angle.",
+  "figure": {
+    "box": {
+      "x": [
+        -8,
+        56
+      ],
+      "y": [
+        -7,
+        22
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            48,
+            0
+          ],
+          [
+            0,
+            14
+          ]
+        ]
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          0,
+          0
+        ],
+        "a": [
+          3,
+          0
+        ],
+        "b": [
+          0,
+          3
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "R",
+        "at": [
+          -4,
+          -4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "P",
+        "at": [
+          52,
+          -4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "Q",
+        "at": [
+          -4,
+          18
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "14",
+        "at": [
+          -5,
+          7
+        ],
+        "when": "step-4"
+      },
+      {
+        "kind": "label",
+        "text": "48",
+        "at": [
+          24,
+          -4.5
+        ],
+        "when": "step-4"
+      },
+      {
+        "kind": "label",
+        "text": "50",
+        "at": [
+          27,
+          10.5
+        ],
+        "when": "answer"
+      }
+    ]
+  }
+}

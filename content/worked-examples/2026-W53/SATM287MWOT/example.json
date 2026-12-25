@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM287MWOT",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2027-01-01",
+  "hook": {
+    "type": "challenge",
+    "line": "f(g(a)) = 0 and a ≠ −4/3. What's a?",
+    "voice": "I bet you can do this without expanding a single bracket. Want to try?"
+  },
+  "question_voice": "One function plugged into another, and we want the input that makes the result zero.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "Desmos: graph f(g(x)), tap zeros",
+      "voice": "Fastest way: type f and g into Desmos, graph f of g of x, and tap where it crosses zero."
+    },
+    {
+      "notepad": "f(u) = u² − 2u = u(u − 2)",
+      "voice": "By hand, call the inside u. f of u is u times u minus two."
+    },
+    {
+      "notepad": "u = 0 or u = 2",
+      "voice": "That's zero when u is zero, or when u is two."
+    },
+    {
+      "notepad": "3a + 4 = 0 → a = −4/3 ✗",
+      "voice": "u is three a plus four. Setting it to zero gives negative four thirds, and that one's ruled out."
+    },
+    {
+      "notepad": "3a + 4 = 2 → a = −2/3",
+      "voice": "Setting it to two gives three a equals negative two. Negative two thirds."
+    }
+  ],
+  "answer": {
+    "letter": "A",
+    "notepad": "Answer: A) −2/3",
+    "voice": "Negative two thirds. That's A. Quick check: g gives two, and two squared minus four is zero."
+  },
+  "trap": {
+    "summary": "Stopping at the first root, g(a) = 0, which gives a = −4/3 (B), the value the question rules out.",
+    "notepad": [
+      "a = −4/3 → B ✗",
+      "the question rules it out",
+      "g(a) = 2 → a = −2/3 ✓"
+    ],
+    "voice": "The trap is stopping at the first zero you find. Negative four thirds is sitting there as B, but the question already threw it out."
+  },
+  "check": "a = −2/3: g(a) = −2 + 4 = 2; f(2) = 4 − 4 = 0.",
+  "takeaway": "f(g(a)) = 0 means g(a) is a zero of f. Find both, then use the condition."
+}

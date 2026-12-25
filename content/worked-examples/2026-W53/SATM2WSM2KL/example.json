@@ -1,0 +1,42 @@
+{
+  "question_id": "SATM2WSM2KL",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2027-01-03",
+  "hook": {
+    "type": "puzzle",
+    "line": "f(x) = 3 · 2^x and f(a) = 96. What's f(a − 3)?",
+    "voice": "Here's a puzzle. You never need to find a. Can you see why?"
+  },
+  "question_voice": "An exponential function, one output we know, and we want the output three steps back.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "f(x + 1) = 2 × f(x)",
+      "voice": "Every time x goes up by one, the output doubles. That's the two."
+    },
+    {
+      "notepad": "a − 3: halve three times",
+      "voice": "So going back three means halving three times."
+    },
+    {
+      "notepad": "96 → 48 → 24 → 12",
+      "voice": "Ninety-six, forty-eight, twenty-four, twelve."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 12",
+    "voice": "Twelve. That's B. Quick check: three times two to the fifth is ninety-six, and three times two squared is twelve."
+  },
+  "trap": {
+    "summary": "Subtracting 3 from the output, 96 − 3 = 93, and choosing A.",
+    "notepad": [
+      "96 − 3 = 93 → A ✗",
+      "the − 3 is on x, inside",
+      "96 ÷ 2³ = 12 ✓"
+    ],
+    "voice": "The trap is taking three off ninety-six. The minus three is inside, on x, so it's three halvings, not a subtraction."
+  },
+  "check": "f(a) = 96 → 2^a = 32 → a = 5; f(2) = 3 · 4 = 12.",
+  "takeaway": "Shifting x in an exponential multiplies the output: here by 2⁻³, an eighth."
+}

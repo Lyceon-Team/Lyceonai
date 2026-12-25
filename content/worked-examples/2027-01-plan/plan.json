@@ -1,0 +1,20 @@
+{
+  "month": "2027-01",
+  "slots": [
+    {
+      "post_on": "2027-01-01",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "challenge"
+    },
+    {
+      "post_on": "2027-01-02",
+      "skill_code": "Area and Volume",
+      "hook_type": "obvious_answer_trap"
+    },
+    {
+      "post_on": "2027-01-03",
+      "skill_code": "Nonlinear Functions",
+      "hook_type": "puzzle"
+    }
+  ]
+}
