@@ -45,6 +45,7 @@ import {
   waitForSatDates,
 } from "@/components/sat-dates/sat-date-picker.testing";
 import { Router } from "wouter";
+import { formatSatTestDate, offeredSatTestDates } from "@shared/sat-test-dates";
 import { memoryLocation } from "wouter/memory-location";
 import {
   billingStatusResponseSchema,
@@ -237,10 +238,28 @@ function billingBody(args: {
   });
 }
 
+/**
+ * The Profile tests' fixed "now" (2026-12-08 fix: these tests used to pin the SAT date
+ * "2026-12-05" and failed the moment it passed). The picker and the form read "today" through
+ * `chicagoToday()`, which reads `Date`; the Profile describe fakes `Date` to this instant (noon in
+ * Chicago), and every date below is DERIVED from it through the shared SAT-date list, so the tests
+ * mean the same thing on any day they run.
+ */
+const FIXED_NOW = new Date("2026-09-15T17:00:00.000Z");
+const FIXED_TODAY = "2026-09-15";
+const OFFERED = offeredSatTestDates(FIXED_TODAY).map((d) => d.date);
+function offeredAt(index: number): string {
+  const date = OFFERED[index];
+  if (date === undefined) throw new Error(`no offered SAT date at ${index}`);
+  return date;
+}
+/** The student's saved date: the first test date after the fixed today. */
+const SAVED_TEST_DATE = offeredAt(0);
+
 const STUDY_PROFILE = {
   timezone: "America/Chicago",
-  target_exam_date: "2026-12-05",
-  target_exam_dates: ["2026-12-05"],
+  target_exam_date: SAVED_TEST_DATE,
+  target_exam_dates: [SAVED_TEST_DATE],
   target_score: 1400,
   study_days_mask: 62,
   daily_minutes: 30,
@@ -254,7 +273,9 @@ const STUDY_PROFILE = {
  * The served bound (`GET /api/sat-dates/bound`, owner rulings 2026-10-11 on #1204 and
  * 2026-10-12 on #1211), built by the shared wire schema.
  */
-const LATEST_TEST_DATE = "2027-06-05";
+const LATEST_TEST_DATE = offeredAt(5);
+/** The next test date after the bound: never offered. */
+const PAST_BOUND_TEST_DATE = offeredAt(6);
 const SAT_DATE_BOUND_BODY = {
   ...satDateBoundResponseSchema.parse({ latest_test_date: LATEST_TEST_DATE }),
   requestId: "r",
@@ -513,6 +534,15 @@ describe("the section lives in the URL (?tab=)", () => {
 // ── Profile ────────────────────────────────────────────────────────────────────────────────
 
 describe("Profile (OQ-20, OQ-28, UI-S8)", () => {
+  // Only `Date` is faked: testing-library's waits keep real timers.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("ruling 1 (2026-10-13): with no calendar profile the target score still shows, 'Not sure yet' first, 1600 down to 400", async () => {
     serve({ calendarProfile: false });
     await mount({});
@@ -539,17 +569,19 @@ describe("Profile (OQ-20, OQ-28, UI-S8)", () => {
     await mount({});
     // SCL-223: the saved date is the picker's closed value and a ticked option in its menu.
     await screen.findByTestId("settings-test-dates-trigger");
-    expect(satDatesSummary("settings-test-dates")).toBe("Sat, Dec 5, 2026");
+    expect(satDatesSummary("settings-test-dates")).toBe(
+      formatSatTestDate(SAVED_TEST_DATE),
+    );
     await waitForSatDates("settings-test-dates");
     const date = within(openSatDates("settings-test-dates")).getByTestId(
-      "settings-test-dates-date-2026-12-05",
+      `settings-test-dates-date-${SAVED_TEST_DATE}`,
     );
     expect(date.getAttribute("aria-checked")).toBe("true");
     // Owner ruling 2026-10-11: nothing past the served bound is offered.
     const offered = offeredSatDates("settings-test-dates");
     expect(offered).toContain(LATEST_TEST_DATE);
     expect(offered.every((d) => d <= LATEST_TEST_DATE)).toBe(true);
-    expect(offered).not.toContain("2027-08-28");
+    expect(offered).not.toContain(PAST_BOUND_TEST_DATE);
     closeSatDates("settings-test-dates");
     const target = screen.getByTestId(
       "settings-target-select",
@@ -604,7 +636,7 @@ describe("Profile (OQ-20, OQ-28, UI-S8)", () => {
     // Ruling 1 (2026-10-13): the score shows before calendar setup too; here it is untouched.
     expect(screen.getByTestId("settings-target-select")).toBeTruthy();
     await waitForSatDates("settings-test-dates");
-    toggleSatDate("settings-test-dates", "2026-12-05");
+    toggleSatDate("settings-test-dates", SAVED_TEST_DATE);
     closeSatDates("settings-test-dates");
     fireEvent.click(screen.getByTestId("settings-profile-save"));
     await screen.findByTestId("settings-profile-saved");
@@ -615,7 +647,7 @@ describe("Profile (OQ-20, OQ-28, UI-S8)", () => {
       "idempotency_key",
       "target_exam_dates",
     ]);
-    expect(body.target_exam_dates).toEqual(["2026-12-05"]);
+    expect(body.target_exam_dates).toEqual([SAVED_TEST_DATE]);
     // A date was saved and the score was left untouched: nothing is "Not sure yet" (#1230 item 4).
     expect(calls("POST", "/api/home/getting-started/not-sure")).toHaveLength(0);
   });

@@ -20,7 +20,10 @@
  * `Date.getUTCDay()` gives (it puts Sunday at 0) — hence the `(dow + 6) % 7` shift.
  */
 
-import { startOfLocalWeek } from "@lyceon/shared/calendar/time";
+import {
+  isValidLocalDate,
+  startOfLocalWeek,
+} from "@lyceon/shared/calendar/time";
 import { formatDate } from "@/lib/format-date";
 
 /** UTC midnight for a local date string. Never exported: see the module note. */
@@ -275,4 +278,13 @@ export function numericRangeLabel(
 export function browserLocalToday(now: Date = new Date()): string {
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 10);
+}
+
+/**
+ * The `?date=YYYY-MM-DD` a calendar subscription event links with (owner brief "Study Calendar
+ * Export", 2026-12-08), when it names a real local date; otherwise null.
+ */
+export function linkedDate(search: string): string | null {
+  const value = new URLSearchParams(search).get("date");
+  return value !== null && isValidLocalDate(value) ? value : null;
 }

@@ -71,7 +71,32 @@ async function strips(): Promise<{ desk: HTMLElement; phone: HTMLElement }> {
 const tile = (root: HTMLElement, name: string): HTMLElement =>
   within(root).getByTestId(`score-tile-${name}`);
 
+/**
+ * The fixed "now" these tests run at (2026-12-08 fix: they compared the fixture's SAT date with
+ * the REAL today and broke the day it passed, when the strip's countdown clamps to 0). `Date` is
+ * faked to this instant for the describe, so the payload's week, the strip's "today" and the
+ * expected countdown all read the same day, on any day the suite runs.
+ */
+const FIXED_NOW = new Date("2026-09-30T17:00:00.000Z");
+
+/** The SAT date the served payload carries, and the days to it from the (fixed) today. */
+function testDateAndDays(): { date: string; days: number } {
+  const date = calendarWeek().target_exam_date;
+  if (typeof date !== "string")
+    throw new Error("the payload carries no test date");
+  return { date, days: daysBetween(browserLocalToday(), date) };
+}
+
 describe("G5-01 the score strip reads the calendar payload", () => {
+  // Only `Date` is faked: testing-library's waits keep real timers.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("desktop: projected band with per-section ranges, target, test date, streak", async () => {
     serve();
     const { desk } = await strips();
@@ -91,7 +116,10 @@ describe("G5-01 the score strip reads the calendar payload", () => {
     );
     expect(target).toHaveTextContent("Set by Ada");
 
-    const days = daysBetween(browserLocalToday(), "2026-12-06");
+    // Presence first: the test date is ahead of today, so this is a real countdown, not the
+    // clamp to 0 the strip applies to a date that has passed.
+    const { days } = testDateAndDays();
+    expect(days).toBeGreaterThan(0);
     const date = tile(desk, "test-date");
     expect(date).toHaveTextContent("SAT test date");
     expect(within(date).getByTestId("score-value")).toHaveTextContent(
@@ -116,7 +144,8 @@ describe("G5-01 the score strip reads the calendar payload", () => {
     expect(tile(phone, "projected")).toHaveTextContent(
       "R&W 590–650 · Math 590–630",
     );
-    const days = daysBetween(browserLocalToday(), "2026-12-06");
+    const { days } = testDateAndDays();
+    expect(days).toBeGreaterThan(0);
     expect(tile(phone, "target")).toHaveTextContent(/^Target1350$/);
     expect(tile(phone, "test-date")).toHaveTextContent(
       new RegExp(`^Test${days} days$`),

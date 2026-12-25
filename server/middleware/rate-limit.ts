@@ -122,6 +122,27 @@ export function singleBucketRateLimit(
 }
 
 /**
+ * One bucket, keyed on a profile the route resolved itself rather than on `req.user`.
+ *
+ * @spec [owner brief "Study Calendar Export" (2026-12-08): "Rate-limit the endpoint."]
+ *       | @implemented [2026-12-08]
+ *
+ * plain English: the calendar subscription feed has no signed-in caller, and keying it on the
+ * caller's IP would throttle every student behind Google's, Apple's or Microsoft's shared
+ * fetchers. Its subject is the feed's own student, known only after the token is looked up.
+ * The same ledger and the same `checkAndIncrement` as `singleBucketRateLimit`; the caller
+ * applies the result with `applyRateLimitHeaders` / `denyRateLimited`. Throws
+ * `RateLimitUnavailableError` when the ledger cannot answer (the caller fails closed).
+ */
+export async function checkProfileBucket(
+  profileId: string,
+  bucketKey: string,
+): Promise<RateLimitResult> {
+  const client = supabaseServer as unknown as LedgerClient;
+  return checkAndIncrement(client, { profileId, bucketKey });
+}
+
+/**
  * One bucket, keyed on a keyed hash of the caller's IP, for a public endpoint with no
  * authenticated caller.
  *

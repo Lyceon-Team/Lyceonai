@@ -13,3 +13,5 @@ export * from "./read-model.js";
 export * from "./api.js";
 export * from "./accountability.js";
 export * from "./guardian-notify.js";
+export * from "./labels.js";
+export * from "./feed.js";
