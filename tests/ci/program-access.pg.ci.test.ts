@@ -11,6 +11,7 @@
  */
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -19,6 +20,7 @@ import {
   vi,
 } from "vitest";
 import type { Client } from "pg";
+import { spawnSync } from "node:child_process";
 import express, {
   type NextFunction,
   type Request,
@@ -175,6 +177,23 @@ const endMembership = (profile: string): Promise<unknown> =>
       WHERE profile_id = $1 AND status = 'active'`,
     [profile],
   );
+
+/** The owner's file, run the way its header says to. */
+function runProgramFile(vars: Record<string, string>): {
+  ok: boolean;
+  stderr: string;
+} {
+  const r = spawnSync(
+    "psql",
+    [
+      ...["-X", "-q", "-d", DB_NAME],
+      ...Object.entries(vars).flatMap(([k, v]) => ["-v", `${k}=${v}`]),
+      ...["-f", "scripts/ops/program-create.sql"],
+    ],
+    { encoding: "utf8" },
+  );
+  return { ok: r.status === 0, stderr: r.stderr };
+}
 
 describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
   beforeAll(async () => {
@@ -594,6 +613,114 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       expect(await resolvePaidKpiAccessForUser(OTHER_STUDENT)).toMatchObject({
         hasPaidAccess: false,
       });
+    });
+  });
+
+  describe("P1-6: the owner's program file", () => {
+    const input = {
+      name: "New program",
+      code: "NEW234",
+      seat_limit: "25",
+      starts_at: "2026-01-01",
+      ends_at: "2099-01-01",
+      lisa_enabled: "false",
+      staff_emails: `${STAFF}@example.test, ${OTHER_STAFF.toUpperCase()}@example.test`,
+    };
+    const programs = async (): Promise<unknown[]> =>
+      (
+        await pg.query(
+          `SELECT p.name, p.seat_limit, p.lisa_enabled,
+                  array_agg(m.profile_id::text ORDER BY m.profile_id)
+                    FILTER (WHERE m.status = 'active') AS staff
+             FROM public.programs p
+             LEFT JOIN public.program_members m
+               ON m.program_id = p.id AND m.member_type = 'staff'
+            WHERE p.code = $1 GROUP BY p.id`,
+          [input.code],
+        )
+      ).rows;
+
+    afterEach(async () => {
+      await pg.query(
+        `UPDATE public.profiles SET role = 'guardian', date_of_birth = '1986-01-01', deleted_at = NULL WHERE id = $1`,
+        [OTHER_STAFF],
+      );
+    });
+
+    it("creates the program and its staff, and a second run changes nothing", async () => {
+      const created = [
+        {
+          name: "New program",
+          seat_limit: 25,
+          lisa_enabled: false,
+          staff: [STAFF, OTHER_STAFF],
+        },
+      ];
+      expect(runProgramFile(input)).toEqual({ ok: true, stderr: "" });
+      expect(await programs()).toEqual(created);
+      expect(runProgramFile(input)).toEqual({ ok: true, stderr: "" });
+      expect(await programs()).toEqual(created);
+    });
+
+    it.each([
+      [
+        "under 18",
+        `date_of_birth = current_date - interval '18 years' + interval '1 day'`,
+        /under 18/,
+      ],
+      ["of unknown age", `date_of_birth = NULL`, /no date of birth/],
+      ["on a student account", `role = 'student'`, /not a parent-type account/],
+      ["on a deleted account", `deleted_at = now()`, /has no account/],
+    ])(
+      "refuses staff who are %s, and leaves nothing behind",
+      async (_who, change, why) => {
+        await pg.query(
+          `UPDATE public.profiles SET ${change} WHERE id = '${OTHER_STAFF}'`,
+        );
+        const run = runProgramFile(input);
+        expect(run.ok).toBe(false);
+        expect(run.stderr).toMatch(why);
+        expect(await programs()).toEqual([]);
+      },
+    );
+
+    it("refuses an email with no account, and a code another program has", async () => {
+      const unknown = runProgramFile({
+        ...input,
+        staff_emails: "nobody@example.test",
+      });
+      expect(unknown.ok).toBe(false);
+      expect(unknown.stderr).toMatch(/no account/);
+      const taken = runProgramFile({ ...input, code: "ABC234" });
+      expect(taken.ok).toBe(false);
+      expect(taken.stderr).toMatch(/already belongs to another program/);
+    });
+
+    it("ends a program early: every seat and staff membership in it, and no other", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(OTHER_PROGRAM, OTHER_STUDENT, "student");
+      expect(runProgramFile({ end_code: "ABC234" })).toEqual({
+        ok: true,
+        stderr: "",
+      });
+      const left = await pg.query(
+        `SELECT profile_id FROM public.program_members WHERE status = 'active'`,
+      );
+      expect(left.rows).toEqual([{ profile_id: OTHER_STUDENT }]);
+      const live = await pg.query(
+        `SELECT code FROM public.programs WHERE ends_at > now()`,
+      );
+      expect(live.rows).toEqual([{ code: "XYZ789" }]);
+      expect(runProgramFile({ end_code: "ABC999" }).ok).toBe(false);
+    });
+
+    it("ends a program that has not started", async () => {
+      await pg.query(
+        `UPDATE public.programs SET starts_at = now() + interval '1 day' WHERE id = $1`,
+        [PROGRAM],
+      );
+      expect(runProgramFile({ end_code: "ABC234" }).ok).toBe(true);
     });
   });
 });
