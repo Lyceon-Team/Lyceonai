@@ -60,6 +60,27 @@ async function addMember(
   );
 }
 
+async function setPlan(profile: string, status: string): Promise<void> {
+  await pg.query(
+    `INSERT INTO public.entitlements (profile_id, tier, status) VALUES ($1, 'premium', $2)
+     ON CONFLICT (profile_id) DO UPDATE SET status = EXCLUDED.status`,
+    [profile, status],
+  );
+}
+
+const endProgram = (id: string): Promise<unknown> =>
+  pg.query(
+    `UPDATE public.programs SET ends_at = now() - interval '1 second' WHERE id = $1`,
+    [id],
+  );
+
+const endMembership = (profile: string): Promise<unknown> =>
+  pg.query(
+    `UPDATE public.program_members SET status = 'ended', ended_at = now()
+      WHERE profile_id = $1 AND status = 'active'`,
+    [profile],
+  );
+
 describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
   beforeAll(async () => {
     pg = await bootstrapPgDatabase(DB_NAME);
@@ -87,6 +108,7 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
   beforeEach(async () => {
     await pg.query(`DELETE FROM public.program_members`);
     await pg.query(`DELETE FROM public.programs`);
+    await pg.query(`DELETE FROM public.entitlements`);
     await addProgram(PROGRAM, "ABC234");
     await addProgram(OTHER_PROGRAM, "XYZ789");
   });
@@ -169,6 +191,86 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
           [`public.${table}`],
         );
         expect(rls.rows[0].relrowsecurity).toBe(true);
+      }
+    });
+  });
+
+  describe("P1-2: a live seat is access", () => {
+    /** The server's one evaluator, over the real SQL function. */
+    const entitled = async (profile: string): Promise<boolean> => {
+      const { EntitlementService } =
+        await import("../../server/services/entitlement-service");
+      return EntitlementService.isEntitlementActiveForProfile(profile);
+    };
+
+    it("entitles a student with a seat and no plan row, and only that student", async () => {
+      expect(await entitled(STUDENT)).toBe(false);
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(await entitled(STUDENT)).toBe(true);
+      expect(await entitled(OTHER_STUDENT)).toBe(false);
+      const rows = await pg.query(`SELECT 1 FROM public.entitlements`);
+      expect(rows.rows).toHaveLength(0);
+    });
+
+    it("stops the moment the program ends, with no write to the seat", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(await entitled(STUDENT)).toBe(true);
+      await endProgram(PROGRAM);
+      expect(await entitled(STUDENT)).toBe(false);
+    });
+
+    it("stops when the seat ends, and has not begun before the program starts", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      await endMembership(STUDENT);
+      expect(await entitled(STUDENT)).toBe(false);
+
+      await addMember(OTHER_PROGRAM, STUDENT, "student");
+      expect(await entitled(STUDENT)).toBe(true);
+      await pg.query(
+        `UPDATE public.programs SET starts_at = now() + interval '1 day' WHERE id = $1`,
+        [OTHER_PROGRAM],
+      );
+      expect(await entitled(STUDENT)).toBe(false);
+    });
+
+    it("gives staff no access of their own", async () => {
+      await addMember(PROGRAM, STAFF, "staff");
+      expect(await entitled(STAFF)).toBe(false);
+    });
+
+    it("leaves a student's own plan standing when the seat goes", async () => {
+      await setPlan(STUDENT, "active");
+      await addMember(PROGRAM, STUDENT, "student");
+      await endProgram(PROGRAM);
+      expect(await entitled(STUDENT)).toBe(true);
+      await setPlan(STUDENT, "canceled");
+      expect(await entitled(STUDENT)).toBe(false);
+    });
+
+    it("SP25-001: entitlement_active holds no status set of its own", async () => {
+      const r = await pg.query(
+        `SELECT prosrc FROM pg_proc WHERE proname = 'entitlement_active'`,
+      );
+      expect(r.rows).toHaveLength(1);
+      expect(r.rows[0].prosrc.trim()).toBe(
+        "SELECT public.own_plan_active(p_profile_id) OR public.program_seat_active(p_profile_id);",
+      );
+    });
+
+    it("keeps the two new functions to the server's role", async () => {
+      const r = await pg.query(
+        `SELECT f.fn, r.role, has_function_privilege(r.role, f.fn, 'EXECUTE') AS ok
+           FROM unnest(ARRAY['public.own_plan_active(uuid)',
+                             'public.program_seat_active(uuid)']) AS f(fn),
+                unnest(ARRAY['anon','authenticated','service_role']) AS r(role)`,
+      );
+      expect(r.rows).toHaveLength(6);
+      for (const row of r.rows) {
+        expect([row.fn, row.role, row.ok]).toEqual([
+          row.fn,
+          row.role,
+          row.role === "service_role",
+        ]);
       }
     });
   });

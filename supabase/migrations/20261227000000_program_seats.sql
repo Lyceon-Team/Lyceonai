@@ -11,11 +11,21 @@
 --     Written only by the owner's SQL file (scripts/ops/program-create.sql).
 --   * public.program_members: a student's seat, or a staff membership, in one program. An advisor,
 --     a tutor and a teacher are all 'staff'. A person holds at most one active student seat.
+--   * own_plan_active: today's entitlement_active body, unchanged, under a new name: does the
+--     student's own plan row (paid by them or a parent) grant access?
+--   * program_seat_active: does the student hold an active seat in a program that has started and
+--     not ended? The one definition of a live seat.
+--   * entitlement_active: own plan, or a live seat. Every existing caller follows with no change.
+--     A seat is never written into `entitlements`, which Stripe's webhook owns.
 --
 -- OWNER-RUN. Karl applies to prod, before the code that reads these functions is deployed.
 -- DO NOT auto-apply.
 --
 -- rollback (in this order; seats and memberships are lost):
+--   re-run the CREATE OR REPLACE FUNCTION public.entitlement_active block and grants of
+--     20261211000000_billing_lapse.sql;
+--   DROP FUNCTION IF EXISTS public.program_seat_active(uuid);
+--   DROP FUNCTION IF EXISTS public.own_plan_active(uuid);
 --   DROP TABLE IF EXISTS public.program_members;
 --   DROP TABLE IF EXISTS public.programs;
 -- ---------------------------------------------------------------------------
@@ -74,5 +84,59 @@ ALTER TABLE public.programs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.program_members ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.programs, public.program_members FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.programs, public.program_members TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- 2. P1-2: a live seat is access
+-- ---------------------------------------------------------------------------
+-- The body of entitlement_active from 20261211000000_billing_lapse.sql, unchanged.
+CREATE OR REPLACE FUNCTION public.own_plan_active(p_profile_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.entitlements e
+     WHERE e.profile_id = p_profile_id
+       AND (e.status IN ('active', 'trialing')
+            OR (e.status = 'past_due'
+                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
+  );
+$$;
+REVOKE ALL ON FUNCTION public.own_plan_active(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.own_plan_active(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.program_seat_active(p_profile_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.program_members m
+      JOIN public.programs p ON p.id = m.program_id
+     WHERE m.profile_id = p_profile_id
+       AND m.member_type = 'student'
+       AND m.status = 'active'
+       AND p.starts_at <= now()
+       AND p.ends_at > now()
+  );
+$$;
+REVOKE ALL ON FUNCTION public.program_seat_active(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.program_seat_active(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.entitlement_active(p_profile_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT public.own_plan_active(p_profile_id) OR public.program_seat_active(p_profile_id);
+$$;
+REVOKE ALL ON FUNCTION public.entitlement_active(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.entitlement_active(uuid) TO service_role;
 
 COMMIT;

@@ -8136,13 +8136,7 @@ CREATE FUNCTION public.entitlement_active(p_profile_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.entitlements e
-     WHERE e.profile_id = p_profile_id
-       AND (e.status IN ('active', 'trialing')
-            OR (e.status = 'past_due'
-                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
-  );
+  SELECT public.own_plan_active(p_profile_id) OR public.program_seat_active(p_profile_id);
 $$;
 
 
@@ -12468,6 +12462,24 @@ $$;
 
 
 --
+-- Name: own_plan_active(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.own_plan_active(p_profile_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.entitlements e
+     WHERE e.profile_id = p_profile_id
+       AND (e.status IN ('active', 'trialing')
+            OR (e.status = 'past_due'
+                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
+  );
+$$;
+
+
+--
 -- Name: password_recovery_live(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13085,6 +13097,26 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
+$$;
+
+
+--
+-- Name: program_seat_active(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_seat_active(p_profile_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.program_members m
+      JOIN public.programs p ON p.id = m.program_id
+     WHERE m.profile_id = p_profile_id
+       AND m.member_type = 'student'
+       AND m.status = 'active'
+       AND p.starts_at <= now()
+       AND p.ends_at > now()
+  );
 $$;
 
 
@@ -32069,6 +32101,14 @@ GRANT ALL ON FUNCTION public.ops_alert_record(p_id uuid, p_status text, p_now ti
 
 
 --
+-- Name: FUNCTION own_plan_active(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.own_plan_active(p_profile_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.own_plan_active(p_profile_id uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION password_recovery_live(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32226,6 +32266,14 @@ REVOKE ALL ON FUNCTION public.profiles_marketing_consent_guard() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION public.profiles_marketing_consent_log() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION program_seat_active(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) TO service_role;
 
 
 --
