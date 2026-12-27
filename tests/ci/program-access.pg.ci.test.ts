@@ -21,6 +21,8 @@ import {
 } from "vitest";
 import type { Client } from "pg";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import express, {
   type NextFunction,
   type Request,
@@ -519,6 +521,95 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
     });
   });
 
+  describe("P1-4: staff read what a linked parent reads, and write nothing", () => {
+    beforeEach(async () => {
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(PROGRAM, STUDENT, "student");
+      await linkParent(OTHER_STAFF, STUDENT);
+    });
+
+    it("the exam list and a scored report are the parent's, not the student's", async () => {
+      const form = "9c111111-1111-4111-8111-111111111111";
+      for (const f of [
+        "exam-form-fixture.sql",
+        "exam-walk-fixture.sql",
+        "exam-seams-walk.sql",
+      ]) {
+        await pg.query(
+          readFileSync(
+            path.resolve(__dirname, "../../scripts/ci/lib", f),
+            "utf8",
+          ),
+        );
+      }
+      await pg.query(
+        `SELECT pg_temp.exam_fixture_make_form($1, 'G2', 20, 15)`,
+        [form],
+      );
+      await pg.query(
+        `UPDATE public.test_forms SET status = 'published', published_at = now() WHERE id = $1`,
+        [form],
+      );
+      const walked = await pg.query(
+        `SELECT pg_temp.walk($1, $2, 'strict', '{RW,M}'::text[]) AS sid`,
+        [STUDENT, form],
+      );
+      await pg.query(`SELECT pg_temp.drain()`);
+      const report = `${STUDENT}/tests/${walked.rows[0].sid}/report`;
+
+      for (const url of [`${STUDENT}/tests`, report]) {
+        const staff = await readAs(STAFF, url);
+        expect(staff.status).toBe(200);
+        expect(JSON.stringify(staff.body)).toContain(walked.rows[0].sid);
+        expect(staff).toEqual(await readAs(OTHER_STAFF, url));
+        expect(JSON.stringify(staff.body)).not.toMatch(
+          /answer|explanation|question|module|routing/i,
+        );
+      }
+      // Presence: the same path gives the student a different body, so the shapes can differ.
+      const self = await readAs(STUDENT, report, "student");
+      expect(self.status).toBe(200);
+      expect(self.body).not.toEqual((await readAs(STAFF, report)).body);
+    });
+
+    it.each([
+      "calendar",
+      "mastery/domains",
+      "projections/sections",
+      "projections/snapshots",
+      "mastery/skills",
+    ])("%s answers staff exactly as it answers the parent", async (path) => {
+      const staff = await readAs(STAFF, `${STUDENT}/${path}`);
+      expect(staff).toEqual(await readAs(OTHER_STAFF, `${STUDENT}/${path}`));
+      expect(staff.status).toBe(path === "mastery/skills" ? 403 : 200);
+    });
+
+    it("refuses staff every student-only link route, and changes nothing", async () => {
+      const { default: router } =
+        await import("../../server/routes/student-resources");
+      const app = appFor(STAFF, "guardian", "/api/students", router);
+      const links = async (): Promise<unknown[]> =>
+        (await pg.query(`SELECT * FROM public.guardian_links`)).rows;
+      const before = await links();
+      expect(before).toHaveLength(1);
+      const linkId = (before[0] as { id: string }).id;
+      for (const [method, path] of [
+        ["get", "link-code"],
+        ["get", "links"],
+        ["post", "link-code/regenerate"],
+        ["post", "link-code/invite"],
+        ["post", "link-code/shared"],
+        ["delete", `links/${linkId}`],
+      ] as const) {
+        const res = await request(app)[method](
+          `/api/students/${STUDENT}/${path}`,
+        );
+        expect([method, path, res.status]).toEqual([method, path, 404]);
+      }
+      expect(await links()).toEqual(before);
+    });
+  });
+
   describe("P1-5: a seat reads as the paid plan", () => {
     it.each([null, "canceled", "incomplete", "incomplete_expired"])(
       "shows access from the program, nothing lapsed, when the old plan is %s",
@@ -559,6 +650,28 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       expect(await billingStatusAs(STUDENT)).toMatchObject({
         effectiveAccess: true,
         managedBy: "guardian",
+      });
+    });
+
+    it("keeps seat access while the student's own plan is paused over a dispute", async () => {
+      // What the webhook writes for a paused collection: still `active`, on the free tier.
+      await setPlan(STUDENT, "active");
+      await pg.query(
+        `UPDATE public.entitlements SET tier = 'free' WHERE profile_id = $1`,
+        [STUDENT],
+      );
+      expect(await billingStatusAs(STUDENT)).toMatchObject({
+        effectiveAccess: false,
+      });
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(await billingStatusAs(STUDENT)).toMatchObject({
+        effectiveAccess: true,
+        managedBy: "self",
+      });
+      const { resolvePaidKpiAccessForUser } =
+        await import("../../server/services/kpi-access");
+      expect(await resolvePaidKpiAccessForUser(STUDENT)).toMatchObject({
+        hasPaidAccess: true,
       });
     });
 
@@ -771,7 +884,11 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
     it("the program ends, the job runs, and the deletion clock starts; a second run moves nothing", async () => {
       await addMember(PROGRAM, STUDENT, "student");
       await addMember(OTHER_PROGRAM, OTHER_STUDENT, "student");
-      await runJob();
+      expect(await runJob()).toMatchObject({
+        ok: true,
+        errors: 0,
+        programSeatsEnded: 0,
+      });
       expect(await clock(STUDENT)).toBeNull();
 
       await endProgram(PROGRAM);
