@@ -109,6 +109,29 @@ export class EntitlementService {
   }
 
   /**
+   * @spec [Doc 01 V8 §20; SCL-292] | @implemented [2026-12-27]
+   *
+   * plain English: does this profile hold a live program seat? For DISPLAY only (who provides the
+   * plan): access already counts the seat inside `entitlement_active`. Throws on a failed read, so
+   * a failure is never shown as "no seat".
+   */
+  static async readProgramSeatActive(profileId: string): Promise<boolean> {
+    const { data, error } = await supabaseServer.rpc("program_seat_active", {
+      p_profile_id: profileId,
+    });
+    if (error) {
+      logger.error(
+        "ENTITLEMENT",
+        "rpc_failed",
+        "program_seat_active RPC failed",
+        { profileId, ...classifyError(error) },
+      );
+      throw new Error("program_seat_active() was unreadable");
+    }
+    return data === true;
+  }
+
+  /**
    * @spec [Doc-01_V8 §20 entitlement_features] @implemented 2026-08-12
    *
    * plain English: feature-scoped entitlement gate. Joins the canonical

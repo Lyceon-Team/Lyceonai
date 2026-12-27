@@ -306,7 +306,9 @@ export const billingPlansResponseSchema = z.object({
  * student is not a Stripe customer at all — so the subscription can only be someone else's, and
  * the portal (which opens the CALLER's own customer) has nothing to show them. The UI then says
  * "Managed by your guardian" with no Manage button. `self` otherwise, including a student with no
- * plan (they would buy their own) and every guardian (who manages their own customer).
+ * plan (they would buy their own) and every guardian (who manages their own customer). `program`
+ * comes first: a program seat is the student's only plan (SCL-292; Karl, 2026-12-27, Q6), so there
+ * is nothing here for them or a parent to manage.
  *
  * Known edge, stated rather than hidden: a student who once paid for themselves (so has a Stripe
  * customer) and is now covered by a guardian reads `self`. The portal then opens their own,
@@ -314,14 +316,16 @@ export const billingPlansResponseSchema = z.object({
  * two apart needs either a Stripe call on every status read or the payer column the ruling ruled
  * out.
  */
-export const billingManagedBySchema = z.enum(["self", "guardian"]);
+export const billingManagedBySchema = z.enum(["self", "guardian", "program"]);
 export type BillingManagedBy = z.infer<typeof billingManagedBySchema>;
 
 /** Pure: the F-40 derivation, kept here so the route and its test share one definition. */
 export function deriveBillingManagedBy(input: {
   hasSubscription: boolean;
   isStripeCustomer: boolean;
+  providedByProgram?: boolean;
 }): BillingManagedBy {
+  if (input.providedByProgram) return "program";
   return input.hasSubscription && !input.isStripeCustomer ? "guardian" : "self";
 }
 

@@ -19,9 +19,18 @@ import {
   vi,
 } from "vitest";
 import type { Client } from "pg";
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+  type Router,
+} from "express";
 import request from "supertest";
 import type { SupabaseUser } from "../../server/middleware/supabase-auth";
+import {
+  billingStatusResponseSchema,
+  type BillingStatus,
+} from "../../packages/shared/src/billing-schema";
 import { makePgSupabase, PG_AVAILABLE } from "../helpers/pg-supabase";
 import { setupLifecycleDb, type LifecycleDb } from "./lifecycle.pg-harness";
 
@@ -42,6 +51,12 @@ vi.mock("../../apps/api/src/lib/supabase-server", () => ({
 }));
 vi.mock("../../apps/api/src/lib/supabase-admin", () => ({
   getSupabaseAdmin: () => makePgSupabase(pg),
+}));
+// The signed-in user is set by `appFor`; only the token check is replaced.
+vi.mock("../../server/middleware/supabase-auth", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  requireSupabaseAuth: (_req: Request, _res: Response, next: NextFunction) =>
+    next(),
 }));
 
 async function addProgram(id: string, code: string): Promise<void> {
@@ -64,12 +79,13 @@ async function addMember(
   );
 }
 
-/** One GET on the real shared student router, as `caller`. */
-async function readAs(
+/** An app with one real router on it, and `caller` signed in. */
+function appFor(
   caller: string,
-  path: string,
-  role: SupabaseUser["role"] = "guardian",
-): Promise<{ status: number; body: Record<string, unknown> }> {
+  role: SupabaseUser["role"],
+  mount: string,
+  router: Router,
+): express.Express {
   const user: SupabaseUser = {
     id: caller,
     actor_id: caller,
@@ -80,16 +96,41 @@ async function readAs(
     isGuardian: role === "guardian",
     is_under_13: false,
   };
-  const router = (await import("../../server/routes/student-resources"))
-    .default;
   const app = express();
   app.use((req, _res, next) => {
     Object.assign(req, { user, requestId: "req-prog" });
     next();
   });
-  app.use("/api/students", router);
-  const res = await request(app).get(`/api/students/${path}`);
+  app.use(mount, router);
+  return app;
+}
+
+/** One GET on the real shared student router, as `caller`. */
+async function readAs(
+  caller: string,
+  path: string,
+  role: SupabaseUser["role"] = "guardian",
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const { default: router } =
+    await import("../../server/routes/student-resources");
+  const res = await request(appFor(caller, role, "/api/students", router)).get(
+    `/api/students/${path}`,
+  );
   return { status: res.status, body: res.body };
+}
+
+/** What the real billing status route tells `caller`, read by the client's own schema. */
+async function billingStatusAs(
+  caller: string,
+  role: SupabaseUser["role"] = "student",
+): Promise<BillingStatus> {
+  const { default: router } =
+    await import("../../server/routes/billing-routes");
+  const res = await request(appFor(caller, role, "/api/billing", router)).get(
+    "/api/billing/status",
+  );
+  expect(res.status).toBe(200);
+  return billingStatusResponseSchema.parse(res.body);
 }
 
 /** What the access record says about each decision, oldest first. */
@@ -110,11 +151,15 @@ async function linkParent(guardian: string, student: string): Promise<void> {
   );
 }
 
-async function setPlan(profile: string, status: string): Promise<void> {
+/** The row Stripe's own mapping writes for this status (`unpaid` and `canceled` are free tier). */
+async function setPlan(profile: string, stripeStatus: string): Promise<void> {
+  const { mapStripeStatusToEntitlement } =
+    await import("../../server/lib/account");
+  const { tier, status } = mapStripeStatusToEntitlement(stripeStatus);
   await pg.query(
-    `INSERT INTO public.entitlements (profile_id, tier, status) VALUES ($1, 'premium', $2)
-     ON CONFLICT (profile_id) DO UPDATE SET status = EXCLUDED.status`,
-    [profile, status],
+    `INSERT INTO public.entitlements (profile_id, tier, status) VALUES ($1, $2, $3)
+     ON CONFLICT (profile_id) DO UPDATE SET tier = EXCLUDED.tier, status = EXCLUDED.status`,
+    [profile, tier, status],
   );
 }
 
@@ -452,6 +497,103 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
           /accuracy|events|questions|count/i,
         );
       }
+    });
+  });
+
+  describe("P1-5: a seat reads as the paid plan", () => {
+    it.each([null, "canceled", "incomplete", "incomplete_expired"])(
+      "shows access from the program, nothing lapsed, when the old plan is %s",
+      async (oldPlan) => {
+        if (oldPlan) await setPlan(STUDENT, oldPlan);
+        await addMember(PROGRAM, STUDENT, "student");
+        expect(await billingStatusAs(STUDENT)).toMatchObject({
+          plan: "premium",
+          effectiveAccess: true,
+          isPaid: true,
+          needsPaymentUpdate: false,
+          lapsed: false,
+          managedBy: "program",
+        });
+      },
+    );
+
+    it.each(["active", "trialing", "past_due", "unpaid"])(
+      "keeps today's billing screen while the student's own plan is %s",
+      async (ownPlan) => {
+        await setPlan(STUDENT, ownPlan);
+        await addMember(PROGRAM, STUDENT, "student");
+        expect(await billingStatusAs(STUDENT)).toMatchObject({
+          effectiveAccess: true,
+          needsPaymentUpdate: ["past_due", "unpaid"].includes(ownPlan),
+          managedBy: "self",
+        });
+      },
+    );
+
+    it("keeps today's billing screen while a parent pays for the plan", async () => {
+      await setPlan(STUDENT, "active");
+      await pg.query(
+        `UPDATE public.entitlements SET stripe_subscription_id = 'sub_parent' WHERE profile_id = $1`,
+        [STUDENT],
+      );
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(await billingStatusAs(STUDENT)).toMatchObject({
+        effectiveAccess: true,
+        managedBy: "guardian",
+      });
+    });
+
+    it("goes back to the free or ended plan once the program ends", async () => {
+      await setPlan(STUDENT, "canceled");
+      await addMember(PROGRAM, STUDENT, "student");
+      await endProgram(PROGRAM);
+      expect(await billingStatusAs(STUDENT)).toMatchObject({
+        effectiveAccess: false,
+        lapsed: true,
+        managedBy: "self",
+      });
+    });
+
+    it("tells a linked parent the same, and never offers to sell them the plan", async () => {
+      await setPlan(STUDENT, "canceled");
+      await addMember(PROGRAM, STUDENT, "student");
+      await linkParent(OTHER_STAFF, STUDENT);
+      expect(await billingStatusAs(OTHER_STAFF, "guardian")).toMatchObject({
+        plan: "premium",
+        effectiveAccess: true,
+        lapsed: false,
+        managedBy: "self",
+      });
+      const { resolveLinkedPairPremiumAccessForGuardian } =
+        await import("../../server/lib/account");
+      expect(
+        await resolveLinkedPairPremiumAccessForGuardian(OTHER_STAFF),
+      ).toMatchObject({ hasPremiumAccess: true, premiumSource: "student" });
+      const { default: router } =
+        await import("../../server/routes/guardian-routes");
+      const roster = await request(
+        appFor(OTHER_STAFF, "guardian", "/api/guardian", router),
+      ).get("/api/guardian/students");
+      expect(roster.body.students).toMatchObject([
+        {
+          id: STUDENT,
+          has_active_entitlement: true,
+          entitlement_lapsed: false,
+        },
+      ]);
+    });
+
+    it("counts the seat as paid access on the student's own KPI reads", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      const { resolvePaidKpiAccessForUser } =
+        await import("../../server/services/kpi-access");
+      expect(await resolvePaidKpiAccessForUser(STUDENT)).toMatchObject({
+        hasPaidAccess: true,
+        plan: "paid",
+      });
+      expect(await resolvePaidKpiAccessForUser(OTHER_STUDENT)).toMatchObject({
+        hasPaidAccess: false,
+      });
     });
   });
 });

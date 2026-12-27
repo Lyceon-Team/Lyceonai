@@ -36,6 +36,7 @@
  * anything, and it must resolve to "offer a purchase", never to "reactivate".
  */
 import type { EntitlementStatus, EntitlementTier } from "./account";
+import { EntitlementService } from "../services/entitlement-service";
 
 /**
  * Statuses that mean a payment needs the customer's attention.
@@ -70,6 +71,16 @@ const LAPSED_STATUSES: ReadonlySet<string> = new Set([
   "incomplete_expired",
 ]);
 
+/**
+ * Statuses of a plan someone is still paying for, a payment problem included (Karl, 2026-12-27,
+ * Q6): its billing screen stays, because that screen has the button that fixes or cancels it.
+ */
+const RUNNING_PLAN_STATUSES: ReadonlySet<string> = new Set([
+  "active",
+  "trialing",
+  ...PAYMENT_ATTENTION_STATUSES,
+]);
+
 export type EntitlementDisplay = {
   /** Does this profile have the paid product right now? */
   readonly effectiveAccess: boolean;
@@ -77,6 +88,8 @@ export type EntitlementDisplay = {
   readonly needsPaymentUpdate: boolean;
   /** Did a subscription exist and stop granting access? */
   readonly lapsed: boolean;
+  /** Is a program seat (SCL-292) the only plan this profile has? */
+  readonly providedByProgram: boolean;
 };
 
 export type EntitlementDisplayInput = {
@@ -93,6 +106,8 @@ export type EntitlementDisplayInput = {
   readonly standingGood: boolean;
   readonly tier: EntitlementTier | "free" | null;
   readonly status: EntitlementStatus | "missing" | null;
+  /** `program_seat_active()`'s verdict. Read by `resolveEntitlementDisplayFor`. */
+  readonly programSeat?: boolean;
 };
 
 /**
@@ -110,10 +125,43 @@ export function resolveEntitlementDisplay(
 ): EntitlementDisplay {
   const status = input.status ?? "missing";
   const tier = input.tier ?? "free";
+  const programSeat = input.programSeat === true;
+  const effectiveAccess =
+    input.standingGood && (tier === "premium" || programSeat);
 
   return {
-    effectiveAccess: input.standingGood && tier === "premium",
+    effectiveAccess,
     needsPaymentUpdate: PAYMENT_ATTENTION_STATUSES.has(status),
-    lapsed: LAPSED_STATUSES.has(status),
+    lapsed: LAPSED_STATUSES.has(status) && !effectiveAccess,
+    providedByProgram: programSeat && !RUNNING_PLAN_STATUSES.has(status),
   };
+}
+
+/**
+ * @spec [Doc 01 V8 §20, §31.2; SCL-292; Program_View_Plan.md P1-5, Q6] | @implemented [2026-12-27]
+ *
+ * plain English: the same derivation for one student, with their program seat included. A seat is
+ * access that no entitlement row records, so a student whose only plan is a seat has no row, or an
+ * old ended one. Expected outcome: they read as having the paid plan, provided by the program.
+ *
+ * trade-offs: the seat costs one more read, so it is asked for only when the row does not already
+ * answer: there is access, and no plan of their own in standing. `unpaid` does ask (its row is on
+ * the free tier). Edge cases: a plan whose collection is paused by a dispute (`active` on the free
+ * tier) is still running, so it keeps today's screen; an unreadable seat throws, so a caller
+ * answers "unavailable" and never "no plan".
+ */
+export async function resolveEntitlementDisplayFor(
+  profileId: string | null,
+  input: EntitlementDisplayInput,
+): Promise<EntitlementDisplay> {
+  const status = input.status ?? "missing";
+  const rowAnswers =
+    RUNNING_PLAN_STATUSES.has(status) && !LAPSED_STATUSES.has(status);
+  if (!profileId || !input.standingGood || rowAnswers) {
+    return resolveEntitlementDisplay(input);
+  }
+  return resolveEntitlementDisplay({
+    ...input,
+    programSeat: await EntitlementService.readProgramSeatActive(profileId),
+  });
 }
