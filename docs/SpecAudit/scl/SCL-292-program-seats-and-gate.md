@@ -1,9 +1,20 @@
-SCL-292 | 2026-12-27 | Program membership: a source of access and of staff visibility, through the one guardian gate | PROPOSED
+SCL-292 | 2026-12-27 | Program membership: a source of access and of staff visibility, through the one guardian gate | OPEN
 Branch: cleanup
-Status: PROPOSED.
-WAS: 
-IS: 
-Preserves: 
-Owner action: 
-Build artifact: 
+Status: OPEN. Ruled by Karl: the pilot spec "Advisor dashboard: pilot spec" (2026-12-24, R1 to R8) and the approval of `docs/plans/Program_View_Plan.md` with three changes (2026-12-27: Q2 LISA history and the daily job, Q4 join limit, Q6 billing screen). This entry covers Step 1 of that plan; later steps add to it.
+WAS:
+- Doc 01 §16: "Tutor surfaces (assigned students)" and "Teacher surfaces (cohort students)" are "✓ (future)", each for its own role. §19: "Add `requireTutorOrAdmin` and `requireTeacherOrAdmin` when those roles ship."
+- Doc 01 §20: "Stripe Subscription per entitled profile"; access comes only from a plan the student or a guardian pays for.
+- Doc 01 §35: an adult reaches a student only through `guardian_links`. §38.3: the dashboard is a view for guardians.
+IS:
+1. One `program` staff kind covers advisors, tutors and teachers. It is a membership (`program_members.member_type = 'staff'`), not a role: staff hold a guardian-type account, and the §16 roles stay future. The §19 role helpers are unchanged.
+2. A program (`programs`: name, join code, seat limit, start, end, LISA on or off) and its staff are created only by the owner's SQL file, which refuses anyone under 18, with no date of birth, or without a guardian-type account. A student holds at most one active seat at a time.
+3. A live seat (active, in a program that has started and not ended: `program_seat_active`) is a second source of access. `entitlement_active` is `own_plan_active` (its previous body, unchanged) or a live seat. A seat is never written to `entitlements`, which the Stripe webhook owns.
+4. `guardian_view_decision` stays the one place that decides who may open a student. Where it answered `not_linked` it answers `allow_program` for active staff of the program holding the student's live seat. An active guardian link is decided first, as before. Anyone else gets the same 404 as before, and access stops on the next read when the seat, the staff membership or the program ends.
+5. Staff get the guardian's shapes under §38.1 and SCL-188 (streak only on the KPI reads), and §38.2 holds: nothing from the tutor. The access record names them `via: "program"`. Staff are not guardians for alerts, digests, email pauses or the review ask, which compare the answer to `allow`.
+6. Settings → Billing says "Your program provides your plan." only when the student has no other plan running; a plan with a payment problem counts as running (Q6).
+7. LISA history follows the seat as it follows a plan: a seat starting or ending runs `sync_tutor_conversations_on_entitlement_change`, and the daily billing-lapse job first ends seats whose program end date has passed (Q2).
+Preserves: §31.1 and §31.2 (a guardian's access derives from the student's); §35 and §36 for every guardian link; §38.1 and §38.2; SCL-029, SCL-289 (the plan predicate, unchanged as `own_plan_active`); SP25-001 (one evaluator); SCL-188 and SCL-194; the 7-day LISA deletion clock.
+Conflict, for Karl: folding IS 1 to 5 into Doc 01 §16, §19, §20, §35 and §38 is Karl's. Counsel item: staff reading a student's progress is a disclosure, and the privacy reviewer is to be named before the first student joins (Q9).
+Owner action: apply `supabase/migrations/20261227000000_program_seats.sql` to production BEFORE the code that reads it deploys, and confirm from the catalog (`information_schema.tables` for `programs` and `program_members`; `pg_proc.prosrc` for `own_plan_active`, `program_seat_active`, `entitlement_active`, `guardian_view_decision`; `pg_trigger` for `program_members_sync_tutor_conversations`).
+Build artifact: the migration above; `scripts/ops/program-create.sql`; `packages/shared/src/guardian-subject.ts`, `packages/shared/src/billing-schema.ts`; `server/middleware/subject-resolver.ts`, `server/services/subject-access-audit.ts`, `server/routes/student-resources.ts`, `server/lib/entitlement-display.ts`, `server/services/entitlement-service.ts`, `server/lib/stripe/billing-lapse.ts`; `client/src/components/settings/BillingSection.tsx`; `tests/ci/program-access.pg.ci.test.ts`.
 Id: `SCL-292` allocated by `pnpm scl:new` on 2026-12-27: highest on any remote branch was SCL-291 (this working tree).
