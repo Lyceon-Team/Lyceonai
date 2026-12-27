@@ -344,13 +344,12 @@ async function endExpiredProgramSeats(now: Date): Promise<number> {
   if (error) {
     throw new Error(`billing lapse: program read failed: ${error.message}`);
   }
+  const ids = ((programs ?? []) as { id: string }[]).map((p) => p.id);
+  if (ids.length === 0) return 0;
   const { data: ended, error: writeError } = await supabaseServer
     .from("program_members")
     .update({ status: "ended", ended_at: now.toISOString() })
-    .in(
-      "program_id",
-      ((programs ?? []) as { id: string }[]).map((p) => p.id),
-    )
+    .in("program_id", ids)
     .eq("member_type", "student")
     .eq("status", "active")
     .select("id");
