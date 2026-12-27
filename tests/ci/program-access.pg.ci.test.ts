@@ -653,28 +653,6 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       });
     });
 
-    it("keeps seat access while the student's own plan is paused over a dispute", async () => {
-      // What the webhook writes for a paused collection: still `active`, on the free tier.
-      await setPlan(STUDENT, "active");
-      await pg.query(
-        `UPDATE public.entitlements SET tier = 'free' WHERE profile_id = $1`,
-        [STUDENT],
-      );
-      expect(await billingStatusAs(STUDENT)).toMatchObject({
-        effectiveAccess: false,
-      });
-      await addMember(PROGRAM, STUDENT, "student");
-      expect(await billingStatusAs(STUDENT)).toMatchObject({
-        effectiveAccess: true,
-        managedBy: "self",
-      });
-      const { resolvePaidKpiAccessForUser } =
-        await import("../../server/services/kpi-access");
-      expect(await resolvePaidKpiAccessForUser(STUDENT)).toMatchObject({
-        hasPaidAccess: true,
-      });
-    });
-
     it("goes back to the free or ended plan once the program ends", async () => {
       await setPlan(STUDENT, "canceled");
       await addMember(PROGRAM, STUDENT, "student");

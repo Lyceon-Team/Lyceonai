@@ -145,10 +145,10 @@ export function resolveEntitlementDisplay(
  * old ended one. Expected outcome: they read as having the paid plan, provided by the program.
  *
  * trade-offs: the seat costs one more read, so it is asked for only when the row does not already
- * answer: there is access, and no paid plan of their own in standing. A free-tier row always asks
- * (`unpaid`, or `active` while a dispute pauses collection): such a plan is still running, so its
- * billing screen stays, and the seat is what gives the access. Edge case: an unreadable seat
- * throws, so a caller answers "unavailable" and never "no plan".
+ * answer: there is access, and no plan of their own in standing. `unpaid` does ask (its row is on
+ * the free tier). Edge cases: a plan whose collection is paused by a dispute (`active` on the free
+ * tier) is still running, so it keeps today's screen, and its seat is not counted here (plan G-7,
+ * open); an unreadable seat throws, so a caller answers "unavailable" and never "no plan".
  */
 export async function resolveEntitlementDisplayFor(
   profileId: string | null,
@@ -156,9 +156,7 @@ export async function resolveEntitlementDisplayFor(
 ): Promise<EntitlementDisplay> {
   const status = input.status ?? "missing";
   const rowAnswers =
-    input.tier === "premium" &&
-    RUNNING_PLAN_STATUSES.has(status) &&
-    !LAPSED_STATUSES.has(status);
+    RUNNING_PLAN_STATUSES.has(status) && !LAPSED_STATUSES.has(status);
   if (!profileId || !input.standingGood || rowAnswers) {
     return resolveEntitlementDisplay(input);
   }
