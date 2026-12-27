@@ -22,11 +22,8 @@ import type { Client } from "pg";
 import express from "express";
 import request from "supertest";
 import type { SupabaseUser } from "../../server/middleware/supabase-auth";
-import {
-  bootstrapPgDatabase,
-  makePgSupabase,
-  PG_AVAILABLE,
-} from "../helpers/pg-supabase";
+import { makePgSupabase, PG_AVAILABLE } from "../helpers/pg-supabase";
+import { setupLifecycleDb, type LifecycleDb } from "./lifecycle.pg-harness";
 
 const DB_NAME = "program_access_ci";
 const STUDENT = "9a111111-1111-4111-8111-111111111111";
@@ -36,11 +33,15 @@ const OTHER_STAFF = "9a444444-4444-4444-8444-444444444444";
 const PROGRAM = "9b111111-1111-4111-8111-111111111111";
 const OTHER_PROGRAM = "9b222222-2222-4222-8222-222222222222";
 
+let h: LifecycleDb;
 let pg: Client;
 vi.mock("../../apps/api/src/lib/supabase-server", () => ({
   get supabaseServer() {
     return makePgSupabase(pg);
   },
+}));
+vi.mock("../../apps/api/src/lib/supabase-admin", () => ({
+  getSupabaseAdmin: () => makePgSupabase(pg),
 }));
 
 async function addProgram(id: string, code: string): Promise<void> {
@@ -132,7 +133,8 @@ const endMembership = (profile: string): Promise<unknown> =>
 
 describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
   beforeAll(async () => {
-    pg = await bootstrapPgDatabase(DB_NAME);
+    h = await setupLifecycleDb(DB_NAME, "9a000000");
+    pg = h.pg;
     for (const [id, role] of [
       [STUDENT, "student"],
       [OTHER_STUDENT, "student"],
@@ -392,6 +394,64 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       expect(await accessContexts()).toMatchObject([
         { decision: "allow", via: "guardian" },
       ]);
+    });
+  });
+
+  describe("P1-4: staff get the guardian shape on the KPI reads", () => {
+    beforeEach(async () => {
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(PROGRAM, STUDENT, "student");
+      // The streak is counted from answered questions, not read from the KPI row.
+      await h.answer(STUDENT, 1, new Date());
+      await pg.query(`DELETE FROM public.student_overall_kpi`);
+      await pg.query(`DELETE FROM public.student_section_kpi`);
+      await pg.query(`DELETE FROM public.student_domain_kpi`);
+      const numbers = `40, 12, 30, 0.7500, 0.8000, 0.7600`;
+      const columns = `events_total, events_last_7d, events_last_30d,
+        accuracy_overall, accuracy_last_7d, accuracy_last_30d`;
+      await pg.query(
+        `INSERT INTO public.student_overall_kpi
+           (student_id, ${columns}, last_active_at, refreshed_at_t_now)
+         VALUES ($1, ${numbers}, now(), now())`,
+        [STUDENT],
+      );
+      await pg.query(
+        `INSERT INTO public.student_section_kpi (student_id, section, ${columns}, refreshed_at_t_now)
+         VALUES ($1, 'M', ${numbers}, now())`,
+        [STUDENT],
+      );
+      await pg.query(
+        `INSERT INTO public.student_domain_kpi (student_id, section, domain, ${columns}, refreshed_at_t_now)
+         VALUES ($1, 'M', 'Algebra', ${numbers}, now())`,
+        [STUDENT],
+      );
+    });
+
+    it("sends staff the streak only, byte for byte what a linked parent gets", async () => {
+      await linkParent(OTHER_STAFF, STUDENT);
+      for (const [path, empty] of [
+        ["kpi/overall", null],
+        ["kpi/sections", { sections: [] }],
+        ["kpi/domains", { domains: [] }],
+      ] as const) {
+        const staff = await readAs(STAFF, `${STUDENT}/${path}`);
+        const parent = await readAs(OTHER_STAFF, `${STUDENT}/${path}`);
+        const self = await readAs(STUDENT, `${STUDENT}/${path}`, "student");
+        expect([staff.status, parent.status, self.status]).toEqual([
+          200, 200, 200,
+        ]);
+        expect(staff.body).toEqual(parent.body);
+        expect(staff.body).toEqual({
+          ok: true,
+          ...(empty ?? { currentStreakDays: 1 }),
+          requestId: "req-prog",
+        });
+        // Presence: the student's own body does carry what staff must not see.
+        expect(JSON.stringify(self.body)).toMatch(/accuracy/i);
+        expect(JSON.stringify(staff.body)).not.toMatch(
+          /accuracy|events|questions|count/i,
+        );
+      }
     });
   });
 });
