@@ -1,0 +1,78 @@
+-- ---------------------------------------------------------------------------
+-- LYCEON-MIGRATION-REVIEWED
+--
+-- Program seats: advisors, tutors and teachers see their own students through the guardian gate.
+--
+-- @spec [Doc-01_V8 §16, §19, §20, §35, §38; SCL-292; docs/plans/Program_View_Plan.md Step 1;
+--        Karl, 2026-12-24 (spec) and 2026-12-27 (plan)] | @implemented [2026-12-27]
+--
+-- plain English:
+--   * public.programs: one row per program, with its join code, seat limit, dates and LISA switch.
+--     Written only by the owner's SQL file (scripts/ops/program-create.sql).
+--   * public.program_members: a student's seat, or a staff membership, in one program. An advisor,
+--     a tutor and a teacher are all 'staff'. A person holds at most one active student seat.
+--
+-- OWNER-RUN. Karl applies to prod, before the code that reads these functions is deployed.
+-- DO NOT auto-apply.
+--
+-- rollback (in this order; seats and memberships are lost):
+--   DROP TABLE IF EXISTS public.program_members;
+--   DROP TABLE IF EXISTS public.programs;
+-- ---------------------------------------------------------------------------
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 1. P1-1: the program and its members
+-- ---------------------------------------------------------------------------
+CREATE TABLE public.programs (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name          text NOT NULL CHECK (btrim(name) <> ''),
+  code          text NOT NULL,
+  seat_limit    integer NOT NULL CHECK (seat_limit > 0),
+  starts_at     timestamptz NOT NULL,
+  ends_at       timestamptz NOT NULL,
+  -- Covers seats the program provides, never a plan the student or a parent pays for (R7).
+  lisa_enabled  boolean NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT programs_code_key UNIQUE (code),
+  -- STUDENT_LINK_CODE_ALPHABET and _LENGTH (packages/shared/src/student-link-code-schema.ts).
+  CONSTRAINT programs_code_format CHECK (code ~ '^[2-9A-HJKMNP-Z]{6}$'),
+  CONSTRAINT programs_ends_after_start CHECK (ends_at > starts_at)
+);
+
+CREATE TABLE public.program_members (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- RESTRICT: a program is ended, not deleted, while anyone was ever in it.
+  program_id      uuid NOT NULL REFERENCES public.programs(id) ON DELETE RESTRICT,
+  -- CASCADE: a membership is personal data and goes with the account.
+  profile_id      uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  member_type     text NOT NULL CHECK (member_type IN ('student', 'staff')),
+  status          text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'ended')),
+  -- The version of the "what staff can see" notice the student was shown. Staff have none.
+  notice_version  text,
+  joined_at       timestamptz NOT NULL DEFAULT now(),
+  ended_at        timestamptz,
+  CONSTRAINT program_members_student_saw_notice
+    CHECK ((member_type = 'student') = (notice_version IS NOT NULL)),
+  CONSTRAINT program_members_ended_has_time
+    CHECK ((status = 'ended') = (ended_at IS NOT NULL))
+);
+
+-- One program at a time for a student (R8).
+CREATE UNIQUE INDEX program_members_one_active_seat
+  ON public.program_members (profile_id)
+  WHERE member_type = 'student' AND status = 'active';
+CREATE UNIQUE INDEX program_members_one_active_staff
+  ON public.program_members (program_id, profile_id)
+  WHERE member_type = 'staff' AND status = 'active';
+-- The seat count and the staff list read by program; account deletion reads by profile.
+CREATE INDEX idx_program_members_program ON public.program_members (program_id, status);
+CREATE INDEX idx_program_members_profile ON public.program_members (profile_id);
+
+ALTER TABLE public.programs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.program_members ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.programs, public.program_members FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.programs, public.program_members TO service_role;
+
+COMMIT;

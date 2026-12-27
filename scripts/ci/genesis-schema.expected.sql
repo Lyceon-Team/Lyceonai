@@ -21540,6 +21540,46 @@ ALTER TABLE public.product_reviews ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 
 
 --
+-- Name: program_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_members (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    program_id uuid NOT NULL,
+    profile_id uuid NOT NULL,
+    member_type text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    notice_version text,
+    joined_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    CONSTRAINT program_members_ended_has_time CHECK (((status = 'ended'::text) = (ended_at IS NOT NULL))),
+    CONSTRAINT program_members_member_type_check CHECK ((member_type = ANY (ARRAY['student'::text, 'staff'::text]))),
+    CONSTRAINT program_members_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text]))),
+    CONSTRAINT program_members_student_saw_notice CHECK (((member_type = 'student'::text) = (notice_version IS NOT NULL)))
+);
+
+
+--
+-- Name: programs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.programs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    code text NOT NULL,
+    seat_limit integer NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    lisa_enabled boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT programs_code_format CHECK ((code ~ '^[2-9A-HJKMNP-Z]{6}$'::text)),
+    CONSTRAINT programs_ends_after_start CHECK ((ends_at > starts_at)),
+    CONSTRAINT programs_name_check CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT programs_seat_limit_check CHECK ((seat_limit > 0))
+);
+
+
+--
 -- Name: projection_refresh_outbox; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24414,6 +24454,30 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: program_members program_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: programs programs_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.programs
+    ADD CONSTRAINT programs_code_key UNIQUE (code);
+
+
+--
+-- Name: programs programs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.programs
+    ADD CONSTRAINT programs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: projection_refresh_outbox projection_refresh_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25610,6 +25674,20 @@ CREATE INDEX idx_profiles_stripe_customer ON public.profiles USING btree (stripe
 
 
 --
+-- Name: idx_program_members_profile; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_program_members_profile ON public.program_members USING btree (profile_id);
+
+
+--
+-- Name: idx_program_members_program; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_program_members_program ON public.program_members USING btree (program_id, status);
+
+
+--
 -- Name: idx_projection_refresh_outbox_unprocessed; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -26209,6 +26287,20 @@ CREATE UNIQUE INDEX practice_sessions_one_inflight_diagnostic_uq ON public.pract
 --
 
 CREATE UNIQUE INDEX profiles_student_link_code_key ON public.profiles USING btree (student_link_code) WHERE (student_link_code IS NOT NULL);
+
+
+--
+-- Name: program_members_one_active_seat; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX program_members_one_active_seat ON public.program_members USING btree (profile_id) WHERE ((member_type = 'student'::text) AND (status = 'active'::text));
+
+
+--
+-- Name: program_members_one_active_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX program_members_one_active_staff ON public.program_members USING btree (program_id, profile_id) WHERE ((member_type = 'staff'::text) AND (status = 'active'::text));
 
 
 --
@@ -27679,6 +27771,22 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: program_members program_members_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_members program_members_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: qotd_daily_stats qotd_daily_stats_qotd_date_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -29126,6 +29234,18 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY profiles_select_self ON public.profiles FOR SELECT USING ((id = auth.uid()));
 
+
+--
+-- Name: program_members; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_members ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: programs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.programs ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: projection_refresh_outbox; Type: ROW SECURITY; Schema: public; Owner: -
@@ -34495,6 +34615,20 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.product_review_prompt_state TO servic
 --
 
 GRANT SELECT,INSERT ON TABLE public.product_reviews TO service_role;
+
+
+--
+-- Name: TABLE program_members; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_members TO service_role;
+
+
+--
+-- Name: TABLE programs; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.programs TO service_role;
 
 
 --
