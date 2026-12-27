@@ -6,7 +6,8 @@
  *
  * plain English: writes one `audit_logs` row per guardian-boundary access
  * decision. Granted or denied — a refused attempt to read a child's data is
- * exactly what an access log exists to reconstruct.
+ * exactly what an access log exists to reconstruct. A read granted by program
+ * membership (`allow_program`) records `via='program'` (SCL-292).
  *
  * WHY NOT `guardian_link_audit`. Because it does not exist. It is named in
  * Doc 01 §35 and listed in §45 for verification, and two code paths write to it
@@ -41,7 +42,7 @@ export async function recordSubjectAccess(args: {
     context: {
       decision: args.decision,
       resource: args.resource,
-      via: "guardian",
+      via: args.decision === "allow_program" ? "program" : "guardian",
       request_id: args.requestId ?? null,
     },
   });

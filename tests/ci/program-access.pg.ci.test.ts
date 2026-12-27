@@ -19,6 +19,9 @@ import {
   vi,
 } from "vitest";
 import type { Client } from "pg";
+import express from "express";
+import request from "supertest";
+import type { SupabaseUser } from "../../server/middleware/supabase-auth";
 import {
   bootstrapPgDatabase,
   makePgSupabase,
@@ -60,6 +63,52 @@ async function addMember(
   );
 }
 
+/** One GET on the real shared student router, as `caller`. */
+async function readAs(
+  caller: string,
+  path: string,
+  role: SupabaseUser["role"] = "guardian",
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const user: SupabaseUser = {
+    id: caller,
+    actor_id: caller,
+    email: `${caller}@example.test`,
+    display_name: null,
+    role,
+    isAdmin: false,
+    isGuardian: role === "guardian",
+    is_under_13: false,
+  };
+  const router = (await import("../../server/routes/student-resources"))
+    .default;
+  const app = express();
+  app.use((req, _res, next) => {
+    Object.assign(req, { user, requestId: "req-prog" });
+    next();
+  });
+  app.use("/api/students", router);
+  const res = await request(app).get(`/api/students/${path}`);
+  return { status: res.status, body: res.body };
+}
+
+/** What the access record says about each decision, oldest first. */
+async function accessContexts(): Promise<Record<string, unknown>[]> {
+  const r = await pg.query(
+    `SELECT context FROM public.audit_logs
+      WHERE action = 'guardian_subject_access' ORDER BY created_at, id`,
+  );
+  return r.rows.map((row) => row.context);
+}
+
+async function linkParent(guardian: string, student: string): Promise<void> {
+  await pg.query(
+    `INSERT INTO public.guardian_links (guardian_profile_id, student_profile_id, status,
+       initiated_by, initiated_at, accepted_at, accepted_by_profile_id)
+     VALUES ($1, $2, 'active', 'student', now(), now(), $2)`,
+    [guardian, student],
+  );
+}
+
 async function setPlan(profile: string, status: string): Promise<void> {
   await pg.query(
     `INSERT INTO public.entitlements (profile_id, tier, status) VALUES ($1, 'premium', $2)
@@ -95,8 +144,9 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
         `${id}@example.test`,
       ]);
       await pg.query(
-        `INSERT INTO public.profiles (id, email, role) VALUES ($1, $2, $3)`,
-        [id, `${id}@example.test`, role],
+        `INSERT INTO public.profiles (id, email, role, date_of_birth)
+         VALUES ($1, $2, $3, current_date - ($4 || ' years')::interval)`,
+        [id, `${id}@example.test`, role, role === "student" ? "16" : "40"],
       );
     }
   }, 240_000);
@@ -109,6 +159,11 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
     await pg.query(`DELETE FROM public.program_members`);
     await pg.query(`DELETE FROM public.programs`);
     await pg.query(`DELETE FROM public.entitlements`);
+    await pg.query(`DELETE FROM public.guardian_links`);
+    // audit_logs is append-only by trigger; each case counts only the rows it wrote.
+    await pg.query(`ALTER TABLE public.audit_logs DISABLE TRIGGER USER`);
+    await pg.query(`DELETE FROM public.audit_logs`);
+    await pg.query(`ALTER TABLE public.audit_logs ENABLE TRIGGER USER`);
     await addProgram(PROGRAM, "ABC234");
     await addProgram(OTHER_PROGRAM, "XYZ789");
   });
@@ -272,6 +327,71 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
           row.role === "service_role",
         ]);
       }
+    });
+  });
+
+  describe("P1-3: the gate's program answer", () => {
+    const streak = (id: string): string => `${id}/kpi/overall`;
+
+    it("staff see their own program's student, and the access record says program", async () => {
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(PROGRAM, STUDENT, "student");
+      expect((await readAs(STAFF, streak(STUDENT))).status).toBe(200);
+      expect(await accessContexts()).toEqual([
+        {
+          decision: "allow_program",
+          resource: `/api/students/${STUDENT}/kpi/overall`,
+          via: "program",
+          request_id: "req-prog",
+        },
+      ]);
+    });
+
+    it("answers another program's student exactly as it answers no student at all", async () => {
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(OTHER_PROGRAM, OTHER_STAFF, "staff");
+      await addMember(OTHER_PROGRAM, STUDENT, "student");
+      // Presence: the seat is live and its own program's staff do get in.
+      expect((await readAs(OTHER_STAFF, streak(STUDENT))).status).toBe(200);
+
+      const theirs = await readAs(STAFF, streak(STUDENT));
+      const nobody = await readAs(
+        STAFF,
+        streak("9a555555-5555-4555-8555-555555555555"),
+      );
+      expect(theirs.status).toBe(404);
+      expect(theirs).toEqual(nobody);
+    });
+
+    it.each([
+      ["the seat ends", () => endMembership(STUDENT)],
+      ["the staff membership ends", () => endMembership(STAFF)],
+      ["the program ends", () => endProgram(PROGRAM)],
+    ])("staff lose access on the next read when %s", async (_what, end) => {
+      // An own plan, so the student stays entitled and only the program answer can change.
+      await setPlan(STUDENT, "active");
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(PROGRAM, STUDENT, "student");
+      expect((await readAs(STAFF, streak(STUDENT))).status).toBe(200);
+      await end();
+      expect((await readAs(STAFF, streak(STUDENT))).status).toBe(404);
+    });
+
+    it("gives a student no way into another student of the same program", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      await addMember(PROGRAM, OTHER_STUDENT, "student");
+      const out = await readAs(OTHER_STUDENT, streak(STUDENT), "student");
+      expect(out.status).toBe(404);
+    });
+
+    it("a parent link wins over staff membership", async () => {
+      await linkParent(STAFF, STUDENT);
+      await addMember(PROGRAM, STAFF, "staff");
+      await addMember(PROGRAM, STUDENT, "student");
+      expect((await readAs(STAFF, streak(STUDENT))).status).toBe(200);
+      expect(await accessContexts()).toMatchObject([
+        { decision: "allow", via: "guardian" },
+      ]);
     });
   });
 });

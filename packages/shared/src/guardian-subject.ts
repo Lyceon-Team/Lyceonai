@@ -28,6 +28,8 @@ import { z } from "zod";
  */
 const GUARDIAN_VIEW_DECISIONS = [
   "allow",
+  // Program staff, and the student holds a live seat in the same program (SCL-292).
+  "allow_program",
   "not_linked",
   "student_unentitled",
 ] as const;
@@ -41,7 +43,7 @@ export type GuardianViewDecision = z.infer<typeof guardianViewDecisionSchema>;
  * report's guardian shape, SCL-189; the student-only link routes). The chokepoint gate
  * enforces that no handler can see the caller's role itself — only this resolver answer.
  */
-const SUBJECT_VIA = ["self", "guardian"] as const;
+const SUBJECT_VIA = ["self", "guardian", "program"] as const;
 const subjectViaSchema = z.enum(SUBJECT_VIA);
 
 /**

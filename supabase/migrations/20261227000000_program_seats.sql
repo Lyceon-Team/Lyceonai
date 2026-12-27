@@ -17,6 +17,11 @@
 --     not ended? The one definition of a live seat.
 --   * entitlement_active: own plan, or a live seat. Every existing caller follows with no change.
 --     A seat is never written into `entitlements`, which Stripe's webhook owns.
+--   * guardian_view_decision: where it answered 'not_linked', it now answers 'allow_program' when
+--     the caller is active staff in the program that holds the student's live seat. An active
+--     parent link is still decided first, by the same lines as before. 'allow_program' is its own
+--     answer, not 'allow', because the parent alerts, digests, email pauses and review ask compare
+--     the answer to 'allow', and program staff are none of those.
 --
 -- OWNER-RUN. Karl applies to prod, before the code that reads these functions is deployed.
 -- DO NOT auto-apply.
@@ -24,6 +29,8 @@
 -- rollback (in this order; seats and memberships are lost):
 --   re-run the CREATE OR REPLACE FUNCTION public.entitlement_active block and grants of
 --     20261211000000_billing_lapse.sql;
+--   re-run the CREATE OR REPLACE FUNCTION public.guardian_view_decision block and its COMMENT from
+--     20260827000000_guardian_view_decision.sql;
 --   DROP FUNCTION IF EXISTS public.program_seat_active(uuid);
 --   DROP FUNCTION IF EXISTS public.own_plan_active(uuid);
 --   DROP TABLE IF EXISTS public.program_members;
@@ -138,5 +145,50 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.entitlement_active(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.entitlement_active(uuid) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- 3. P1-3: the gate's program answer
+-- ---------------------------------------------------------------------------
+-- A student holds at most one active seat (program_members_one_active_seat), so the seat joined
+-- here and the one program_seat_active finds live are the same row.
+CREATE OR REPLACE FUNCTION public.guardian_view_decision(
+    p_guardian_id uuid,
+    p_student_id  uuid
+) RETURNS text
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT CASE
+    WHEN NOT EXISTS (
+      SELECT 1 FROM public.guardian_links gl
+      WHERE gl.guardian_profile_id = p_guardian_id
+        AND gl.student_profile_id  = p_student_id
+        AND gl.status              = 'active'
+    ) THEN CASE
+      WHEN EXISTS (
+        SELECT 1 FROM public.program_members staff
+          JOIN public.program_members seat ON seat.program_id = staff.program_id
+        WHERE staff.profile_id  = p_guardian_id
+          AND staff.member_type = 'staff'
+          AND staff.status      = 'active'
+          AND seat.profile_id   = p_student_id
+          AND seat.member_type  = 'student'
+          AND seat.status       = 'active'
+      ) AND public.program_seat_active(p_student_id) THEN 'allow_program'
+      ELSE 'not_linked'
+    END
+    WHEN NOT public.entitlement_active(p_student_id) THEN 'student_unentitled'
+    ELSE 'allow'
+  END;
+$$;
+REVOKE ALL ON FUNCTION public.guardian_view_decision(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.guardian_view_decision(uuid, uuid) TO service_role;
+
+COMMENT ON FUNCTION public.guardian_view_decision(uuid, uuid) IS
+  'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3; SCL-292). '
+  'Returns allow | allow_program | not_linked | student_unentitled. Service-role only: the '
+  'guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs.';
 
 COMMIT;

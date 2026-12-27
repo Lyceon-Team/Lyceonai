@@ -11381,7 +11381,19 @@ CREATE FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id u
       WHERE gl.guardian_profile_id = p_guardian_id
         AND gl.student_profile_id  = p_student_id
         AND gl.status              = 'active'
-    ) THEN 'not_linked'
+    ) THEN CASE
+      WHEN EXISTS (
+        SELECT 1 FROM public.program_members staff
+          JOIN public.program_members seat ON seat.program_id = staff.program_id
+        WHERE staff.profile_id  = p_guardian_id
+          AND staff.member_type = 'staff'
+          AND staff.status      = 'active'
+          AND seat.profile_id   = p_student_id
+          AND seat.member_type  = 'student'
+          AND seat.status       = 'active'
+      ) AND public.program_seat_active(p_student_id) THEN 'allow_program'
+      ELSE 'not_linked'
+    END
     WHEN NOT public.entitlement_active(p_student_id) THEN 'student_unentitled'
     ELSE 'allow'
   END;
@@ -11392,7 +11404,7 @@ $$;
 -- Name: FUNCTION guardian_view_decision(p_guardian_id uuid, p_student_id uuid); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id uuid) IS 'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3), and its only form: the server''s subject resolver calls it on the service role. Returns allow | not_linked | student_unentitled. Service-role only: the guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs. The boolean forms guardian_can_view_student / _as were dropped with the RLS policies that called them (20261017000000, SCL-196).';
+COMMENT ON FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id uuid) IS 'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3; SCL-292). Returns allow | allow_program | not_linked | student_unentitled. Service-role only: the guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs.';
 
 
 --
