@@ -26740,6 +26740,13 @@ CREATE TRIGGER profiles_zz_signup_attribution BEFORE INSERT OR UPDATE OF signup_
 
 
 --
+-- Name: program_members program_members_sync_tutor_conversations; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER program_members_sync_tutor_conversations AFTER INSERT OR UPDATE OF status ON public.program_members FOR EACH ROW WHEN ((new.member_type = 'student'::text)) EXECUTE FUNCTION public.sync_tutor_conversations_on_entitlement_change();
+
+
+--
 -- Name: qotd_schedule qotd_schedule_no_update; Type: TRIGGER; Schema: public; Owner: -
 --
 

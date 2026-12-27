@@ -723,4 +723,123 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       expect(runProgramFile({ end_code: "ABC234" }).ok).toBe(true);
     });
   });
+
+  describe("P1-7: LISA history follows the seat", () => {
+    const DAY_MS = 86_400_000;
+
+    beforeEach(async () => {
+      await pg.query(`DELETE FROM public.tutor_conversations`);
+      for (const student of [STUDENT, OTHER_STUDENT]) {
+        await pg.query(
+          `INSERT INTO public.tutor_conversations (student_id, entry_mode, source_surface, status)
+           VALUES ($1, 'general', 'dashboard', 'active')`,
+          [student],
+        );
+      }
+    });
+
+    /** When this student's history went on the 7-day deletion clock, or null. */
+    async function clock(student: string): Promise<Date | null> {
+      const r = await pg.query(
+        `SELECT deleted_at FROM public.tutor_conversations WHERE student_id = $1`,
+        [student],
+      );
+      expect(r.rows).toHaveLength(1);
+      return r.rows[0].deleted_at;
+    }
+
+    /** The real daily job. No subscription is due here, so any Stripe call or email is a fault. */
+    async function runJob(siteUrl = "https://lyceon.test") {
+      const { runBillingLapseJob } =
+        await import("../../server/lib/stripe/billing-lapse");
+      const unexpected = (): never => {
+        throw new Error("no subscription is due in this test");
+      };
+      return runBillingLapseJob({
+        stripe: {
+          retrieveSubscription: unexpected,
+          previewNextInvoice: unexpected,
+          earliestUnpaidInvoiceFinalizedAt: unexpected,
+          cancelSubscription: unexpected,
+        },
+        send: unexpected,
+        now: () => new Date(),
+        siteUrl,
+      });
+    }
+
+    it("the program ends, the job runs, and the deletion clock starts; a second run moves nothing", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      await addMember(OTHER_PROGRAM, OTHER_STUDENT, "student");
+      await runJob();
+      expect(await clock(STUDENT)).toBeNull();
+
+      await endProgram(PROGRAM);
+      expect(await runJob()).toMatchObject({ ok: true, programSeatsEnded: 1 });
+      const started = await clock(STUDENT);
+      expect(started).toBeInstanceOf(Date);
+      expect(Date.now() - (started?.getTime() ?? 0)).toBeLessThan(DAY_MS);
+      expect(await clock(OTHER_STUDENT)).toBeNull();
+
+      expect(await runJob()).toMatchObject({ ok: true, programSeatsEnded: 0 });
+      expect(await clock(STUDENT)).toEqual(started);
+      const seats = await pg.query(
+        `SELECT profile_id, status, ended_at IS NOT NULL AS dated
+           FROM public.program_members ORDER BY profile_id`,
+      );
+      expect(seats.rows).toEqual([
+        { profile_id: STUDENT, status: "ended", dated: true },
+        { profile_id: OTHER_STUDENT, status: "active", dated: false },
+      ]);
+    });
+
+    it("ends the seats even when the job can do nothing else", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      await endProgram(PROGRAM);
+      expect(await runJob("")).toMatchObject({
+        ok: false,
+        errors: 1,
+        programSeatsEnded: 1,
+      });
+      expect(await clock(STUDENT)).not.toBeNull();
+    });
+
+    it("counts a failure and still runs the rest of the job", async () => {
+      await pg.query(`ALTER TABLE public.programs RENAME TO programs_away`);
+      try {
+        expect(await runJob()).toMatchObject({
+          ok: false,
+          errors: 1,
+          programSeatsEnded: 0,
+        });
+        expect(await runJob("")).toMatchObject({ ok: false, errors: 2 });
+      } finally {
+        await pg.query(`ALTER TABLE public.programs_away RENAME TO programs`);
+      }
+    });
+
+    it("joining takes a lapsed student's history off the clock, and leaving puts it back", async () => {
+      await setPlan(STUDENT, "active");
+      await setPlan(STUDENT, "canceled");
+      expect(await clock(STUDENT)).not.toBeNull();
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(await clock(STUDENT)).toBeNull();
+      await endMembership(STUDENT);
+      expect(await clock(STUDENT)).not.toBeNull();
+    });
+
+    it("never starts the clock for a student with their own plan", async () => {
+      await setPlan(STUDENT, "active");
+      await addMember(PROGRAM, STUDENT, "student");
+      await endProgram(PROGRAM);
+      expect(await runJob()).toMatchObject({ programSeatsEnded: 1 });
+      expect(await clock(STUDENT)).toBeNull();
+    });
+
+    it("the owner ending a program early starts the clock too", async () => {
+      await addMember(PROGRAM, STUDENT, "student");
+      expect(runProgramFile({ end_code: "ABC234" }).ok).toBe(true);
+      expect(await clock(STUDENT)).not.toBeNull();
+    });
+  });
 });

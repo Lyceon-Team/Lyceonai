@@ -22,6 +22,9 @@
 --     parent link is still decided first, by the same lines as before. 'allow_program' is its own
 --     answer, not 'allow', because the parent alerts, digests, email pauses and review ask compare
 --     the answer to 'allow', and program staff are none of those.
+--   * program_members_sync_tutor_conversations: a seat starting or ending runs the function a plan
+--     change runs, so LISA history leaves or joins the 7-day deletion clock. An end date passing
+--     is not a write; the daily billing-lapse job ends those seats (billing-lapse.ts).
 --
 -- OWNER-RUN. Karl applies to prod, before the code that reads these functions is deployed.
 -- DO NOT auto-apply.
@@ -190,5 +193,15 @@ COMMENT ON FUNCTION public.guardian_view_decision(uuid, uuid) IS
   'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3; SCL-292). '
   'Returns allow | allow_program | not_linked | student_unentitled. Service-role only: the '
   'guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs.';
+
+-- ---------------------------------------------------------------------------
+-- 4. P1-7: LISA history follows the seat
+-- ---------------------------------------------------------------------------
+-- The function `entitlements` already runs (20260922010000), unchanged: it reads only profile_id.
+CREATE TRIGGER program_members_sync_tutor_conversations
+  AFTER INSERT OR UPDATE OF status ON public.program_members
+  FOR EACH ROW
+  WHEN (NEW.member_type = 'student')
+  EXECUTE FUNCTION public.sync_tutor_conversations_on_entitlement_change();
 
 COMMIT;
