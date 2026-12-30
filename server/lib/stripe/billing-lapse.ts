@@ -621,7 +621,9 @@ export async function handleSubscriptionDeletedForLapse(
 }
 
 export type AccessEndedResult =
-  "unknown_subscription" | "already_sent" | BillingEventOutcome;
+  | "unknown_subscription"
+  | "already_sent"
+  | BillingEventOutcome;
 
 async function fireAccessEnded(
   subscriptionId: string,
