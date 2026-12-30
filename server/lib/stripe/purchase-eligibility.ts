@@ -102,7 +102,7 @@ export async function evaluateSubjectPurchaseEligibility(
     return {
       ok: false,
       code: "STUDENT_ALREADY_FUNDED",
-      reason: "This student already has an active subscription.",
+      reason: "This student already has access.",
     };
   }
 

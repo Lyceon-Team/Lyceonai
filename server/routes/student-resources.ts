@@ -51,6 +51,10 @@ import {
 import { inviteGuardianRequestSchema } from "../../packages/shared/src/student-link-code-schema";
 import { parentShareRecordedRequestSchema } from "../../packages/shared/src/parent-share";
 import { emitInviteParentShared } from "../lib/analytics/parent-share-events";
+import {
+  endProgramSeat,
+  readStudentProgram,
+} from "../services/program-service";
 import { sendGuardianLinkInviteEmail } from "../lib/notifications/direct-sends";
 import { dispatchQueuedMessages } from "../lib/notifications/dispatch";
 import { notificationEventId } from "../lib/notifications/event-id";
@@ -964,6 +968,25 @@ router.get(
       guardianNotified = Array.isArray(recipients) && recipients.length > 0;
     }
 
+    // SCL-293 (Program_View_Plan.md P2-5): the program row in Settings.
+    let program: Awaited<ReturnType<typeof readStudentProgram>>;
+    try {
+      program = await readStudentProgram(subject.studentId);
+    } catch (readError: unknown) {
+      logger.error(
+        "STUDENT_RESOURCES",
+        "links_read",
+        "Failed to read program",
+        {
+          requestId,
+          reason: readError instanceof Error ? readError.message : "unknown",
+        },
+      );
+      return res
+        .status(500)
+        .json({ error: "Internal server error", requestId });
+    }
+
     return res.json({
       data: {
         links: links.map((l) => ({
@@ -972,6 +995,7 @@ router.get(
           linked_at: l.accepted_at ?? l.created_at,
         })),
         guardian_notified: guardianNotified,
+        ...(program ? { program } : {}),
       },
       requestId,
     });
@@ -1300,6 +1324,59 @@ router.delete(
       data: { link_id: revoked.id, status: revoked.status },
       requestId,
     });
+  },
+);
+
+/**
+ * DELETE /api/students/:studentId/program — end the student's place in their program.
+ *
+ * @spec [SCL-293; Doc-01_V8 §35, §36.3; docs/plans/Program_View_Plan.md P2-5, P2-8; Karl,
+ *        2026-12-30 ("staff can end a seat … never a parent. Record who")]
+ *        | @implemented [2026-12-30]
+ *
+ * plain English: the student leaves, or their program's staff end the place. Expected outcome:
+ * staff access and the access the seat gave both stop at once; the account and the work stay;
+ * the student and linked parents are told. A linked parent, other staff and a stranger all get
+ * the same 404, and so does a second attempt. `leave_program_seat` is the one place that decides
+ * who may end the seat (hence no role test here), and it records who did.
+ */
+router.delete(
+  `/:studentId${STUDENT_LINK_PATHS.program}`,
+  resolveSubject,
+  requireGuardianLinkForUnder13,
+  async (req: Request, res: Response) => {
+    const requestId = req.requestId;
+    const subject = requireSubject(req, res);
+    if (!subject || !req.user) return;
+
+    let ended: boolean;
+    try {
+      ended = await endProgramSeat({
+        studentId: subject.studentId,
+        actorId: req.user.id,
+        ...(requestId ? { requestId } : {}),
+      });
+    } catch (endError: unknown) {
+      logger.error(
+        "STUDENT_RESOURCES",
+        "program_end",
+        "Failed to end a program seat",
+        {
+          requestId,
+          reason: endError instanceof Error ? endError.message : "unknown",
+        },
+      );
+      return res
+        .status(500)
+        .json({ error: "Internal server error", requestId });
+    }
+    if (!ended) return sendNotFound(res, requestId);
+
+    logger.info("STUDENT_RESOURCES", "program_end", "Program seat ended", {
+      via: subject.via,
+      requestId,
+    });
+    return res.json({ data: { status: "ended" }, requestId });
   },
 );
 

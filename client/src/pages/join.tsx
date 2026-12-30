@@ -16,19 +16,21 @@
  *     Joining refreshes the user first, so an under-13 student's guardian requirement is
  *     already met when the dashboard loads.
  *   * Signed in as anything else: told the invite is for a student account.
+ *   * A program's code (SCL-293; Program_View_Plan.md P2-1, P2-3) takes the same steps: the
+ *     program's name, the notice of what its staff will see, then Join.
  * The server decides every outcome; the page only shows it. Not behind RequireRole, so an
  * under-13 student with no guardian link reaches it (ruling 4).
  */
 import { useState } from "react";
 import { Redirect, useLocation } from "wouter";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BareCardHeader } from "@/components/layout/BareCardShell";
 import { Notice } from "@/components/student-ui/Notice";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { csrfFetch } from "@/lib/csrf";
-import { parseApiErrorFromResponse } from "@/lib/api-error";
+import { HttpApiError, parseApiErrorFromResponse } from "@/lib/api-error";
 import { authEntryPath } from "@lyceon/shared/auth-entry";
 import { isProfileGateSatisfied } from "@lyceon/shared/profile-completion";
 import { onboardingPathWithReturn } from "@lyceon/shared/return-path";
@@ -38,6 +40,8 @@ import {
   joinConsentLine,
   joinLookupResponseSchema,
   joinPath,
+  PROGRAM_JOIN_NOTICE,
+  PROGRAM_JOIN_NOTICE_VERSION,
   type JoinClaimOutcome,
   type JoinLookupResponse,
 } from "@lyceon/shared/guardian-invite-schema";
@@ -57,12 +61,19 @@ async function postLookup(token: string): Promise<Lookup> {
   return joinLookupResponseSchema.parse(await res.json()).data;
 }
 
-async function postClaim(token: string): Promise<JoinClaimOutcome> {
+async function postClaim(
+  token: string,
+  isProgram: boolean,
+): Promise<JoinClaimOutcome> {
   const res = await csrfFetch("/api/join/claim", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify(
+      isProgram
+        ? { token, noticeVersion: PROGRAM_JOIN_NOTICE_VERSION }
+        : { token },
+    ),
   });
   if (!res.ok) throw await parseApiErrorFromResponse(res, "Could not join");
   return joinClaimResponseSchema.parse(await res.json()).data.outcome;
@@ -90,6 +101,7 @@ export default function JoinPage({
   const token = params.token;
   const here = joinPath(token);
   const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
   const { user, isAuthenticated, authLoading, refreshUser } = useSupabaseAuth();
   const [outcome, setOutcome] = useState<Exclude<
     JoinClaimOutcome,
@@ -103,9 +115,13 @@ export default function JoinPage({
   });
 
   const claim = useMutation({
-    mutationFn: () => postClaim(token),
+    mutationFn: () => postClaim(token, invite.data?.state === "program"),
     onSuccess: async (result) => {
       if (result === "claimed") {
+        // The seat gives access, so an answer cached before it ("no plan") is out of date.
+        if (invite.data?.state === "program") {
+          await queryClient.invalidateQueries({ refetchType: "none" });
+        }
         await refreshUser();
         navigate("/dashboard");
         return;
@@ -151,7 +167,7 @@ export default function JoinPage({
     );
   }
   const found = invite.data;
-  if (found.state !== "open") {
+  if (found.state !== "open" && found.state !== "program") {
     return (
       <StateMessage
         title={JOIN_STATE_MESSAGE[found.state]}
@@ -160,16 +176,24 @@ export default function JoinPage({
     );
   }
 
-  const who =
-    found.guardianFirstName.trim().length > 0
+  const isProgram = found.state === "program";
+  const who = isProgram
+    ? found.programName
+    : found.guardianFirstName.trim().length > 0
       ? found.guardianFirstName.trim()
       : "Your parent";
-  const consent = joinConsentLine(found.guardianFirstName);
+  const consent = isProgram
+    ? PROGRAM_JOIN_NOTICE
+    : joinConsentLine(found.guardianFirstName);
 
   if (!isAuthenticated || !user) {
     return (
       <div className="flex flex-col gap-4" data-testid="join-signed-out">
-        <BareCardHeader title={`${who} invited you to Lyceon`} />
+        <BareCardHeader
+          title={
+            isProgram ? `Join ${who} on Lyceon` : `${who} invited you to Lyceon`
+          }
+        />
         <p
           className="m-0 text-lyc-body text-lyc-ink"
           data-testid="join-consent"
@@ -236,7 +260,12 @@ export default function JoinPage({
         <Notice
           tone="danger"
           title="Something went wrong"
-          message="Please try again."
+          message={
+            claim.error instanceof HttpApiError &&
+            claim.error.code === "PROGRAM_NOTICE_OUTDATED"
+              ? "Reload this page, then try again."
+              : "Please try again."
+          }
           data-testid="join-claim-error"
         />
       )}

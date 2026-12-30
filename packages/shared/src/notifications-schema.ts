@@ -58,6 +58,11 @@ import { z } from "zod";
  * joined on 2026-10-21 (same brief, PR 2; 20261111000000; SCL-240): the behaviour triggers'
  * records, likewise without recipients. Their payload is `{ state: "pending" | "sent" |
  * "resolved", sent_at?, resolved_at? }`; Resend sends the emails.
+ *
+ * `program_joined` joined on 2026-12-30 (SCL-293, Program_View_Plan.md P2-4; 20261230000000): a
+ * linked parent is told that their student joined a program, once per seat.
+ * `program_seat_student` and `program_seat_parent` (P2-6, same day): a place is ending in 14, 7 or
+ * 2 days, or has ended. Two types because their email categories differ.
  */
 export const NOTIFICATION_EVENT_TYPES = [
   "guardian_linked",
@@ -81,6 +86,9 @@ export const NOTIFICATION_EVENT_TYPES = [
   "sat_scores_released",
   "email_gate_paused_notice",
   "email_gate_guardian_paused",
+  "program_joined",
+  "program_seat_student",
+  "program_seat_parent",
 ] as const;
 export const notificationEventTypeSchema = z.enum(NOTIFICATION_EVENT_TYPES);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
@@ -537,6 +545,24 @@ export const emailGateGuardianPausedPayloadSchema = z
 export type EmailGateGuardianPausedPayload = z.infer<
   typeof emailGateGuardianPausedPayloadSchema
 >;
+
+// ── Programs (SCL-293; Program_View_Plan.md P2-4) ──────────────────────────
+
+/** Names only: never the code, a score, or anything about the program's staff. */
+export const programJoinedPayloadSchema = z
+  .object({ student_display_name: z.string(), program_name: z.string() })
+  .strict();
+export type ProgramJoinedPayload = z.infer<typeof programJoinedPayloadSchema>;
+
+/** `last_day` is the last day with access, as an America/Chicago date. */
+export const programSeatPayloadSchema = programJoinedPayloadSchema
+  .extend({
+    stage: z.enum(["14", "7", "2", "ended"]),
+    last_day: isoDate,
+    own_plan_continues: z.boolean(),
+  })
+  .strict();
+export type ProgramSeatPayload = z.infer<typeof programSeatPayloadSchema>;
 
 export const guardianDigestPreferenceSchema = z
   .object({ enabled: z.boolean() })

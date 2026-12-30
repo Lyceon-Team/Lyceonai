@@ -30,6 +30,10 @@ Each email is sent once per subscription and milestone (`billing_lapse_notices`)
 
 A program's `ends_at` (SCL-292) works the same way: a student's access from the program stops at that moment, with no write. The next daily run ends the program's student seats, which puts their LISA history on the 7-day deletion clock unless they have a plan of their own. This step runs first, before the site-address check and every Stripe call. To end a program early: `scripts/ops/program-create.sql` with `end_code`.
 
+The same step tells the student and every actively linked parent that a place is ending (14 / 7 / 2-day bands, as above) and has ended, in the app and by email. These are notifications, not Resend Automation events: `emit_program_notices` writes them and `dispatchQueuedMessages` sends them from the repo's own templates. The student's email is always sent; the parent's asks the email send gate, so an inactive parent gets the in-app notice only. No warning is sent while the student's own plan runs. The "ended" notice is written by a trigger on `program_members` however the seat ends, and this job or the morning sweep (14:00 UTC) sends it. A failed send is retried by both. It is counted in `programSeatNotices.failed` and does not fail the run. Each run sends at most 100 student and 100 parent emails; the rest go in the next run or sweep.
+
+Known limit (plan G-11): each warning goes out once per seat, so moving a program's end date later after a warning went out does not send that warning again.
+
 ## Daily job
 
 `GET /api/internal/billing-lapse`, Vercel cron `30 20 * * *` (after the 20:00 renewal job, so a subscription it set to cancel at period end the same day is skipped). CRON_SECRET-gated. The JSON summary:
@@ -38,7 +42,7 @@ A program's `ends_at` (SCL-292) works the same way: a student's access from the 
 { "ok": true, "job": "billing_lapse", "summary": {
   "cardNeeded": { "considered": 0, "sent": 0, "alreadySent": 0, "hasCard": 0, "cancelAtPeriodEnd": 0,
                   "zeroAmount": 0, "notInBand": 0, "skippedUnder13": 0, "skippedOther": 0, "failed": 0 },
-  "programSeatsEnded": 0, "graceBackfilled": 0, "deadlineCancelled": 0,
+  "programSeatsEnded": 0, "programSeatNotices": { "sent": 0, "failed": 0 }, "graceBackfilled": 0, "deadlineCancelled": 0,
   "accessEnded": { "sent": 0, "skippedUnder13": 0, "failed": 0 }, "errors": 0 } }
 ```
 
@@ -56,6 +60,12 @@ SELECT status, grace_period_ends_at IS NULL AS undated, count(*)
 SELECT notice, count(*) FILTER (WHERE sent_at IS NOT NULL) AS sent,
        count(*) FILTER (WHERE sent_at IS NULL) AS held
   FROM public.billing_lapse_notices GROUP BY 1 ORDER BY 1;
+-- program seat notices, by program, stage and channel: were they sent?
+SELECT e.payload ->> 'program_name' AS program, e.event_type, e.payload ->> 'stage' AS stage,
+       e.payload ->> 'last_day' AS last_day, m.channel, m.status, m.last_error, count(*)
+  FROM public.notification_events e JOIN public.notification_messages m USING (event_id)
+ WHERE e.event_type IN ('program_seat_student', 'program_seat_parent')
+ GROUP BY 1, 2, 3, 4, 5, 6, 7 ORDER BY 1, 4, 3, 2, 5;
 -- under-13 payers who will get no email (self-paying students under 13 with a live subscription)
 SELECT count(*) FROM public.entitlements e JOIN public.profiles p ON p.id = e.profile_id
  WHERE e.payer_profile_id IS NULL AND e.status IN ('active', 'trialing', 'past_due')

@@ -24,7 +24,7 @@ This document records, for those routes:
 |-------|---------------|-------------|-----------|-------------------------|--------|
 | `/` | public | free | HomePage | N/A (static) | ACTIVE |
 | `/login` | public | free | Login | `/api/auth/signin`, `/api/auth/signup` | ACTIVE |
-| `/join/:token` | public | free | JoinPage (a teen claims a guardian's invite; SCL-282) | `/api/join/lookup`, `/api/join/claim` | ACTIVE |
+| `/join/:token` | public | free | JoinPage (a teen claims a guardian's invite, SCL-282, or a student joins a program with its code, SCL-292) | `/api/join/lookup`, `/api/join/claim` | ACTIVE |
 | `/signup` | public | free | Redirect→`/login?mode=signup` (the Sign Up tab; owner brief 2026-10-10) | N/A | ACTIVE |
 | `/update-password` | public | free | UpdatePassword | `/api/auth/update-password` | ACTIVE |
 | `/account/recover` | public | free | AccountRecover | `/api/account/recover-deletion` | ACTIVE |
@@ -90,7 +90,7 @@ This document records, for those routes:
 | `/upgrade` | student, admin | free | UpgradePage | Canonical Premium plan-selection page (Monthly/Quarterly/Yearly); `/api/billing/plans`; `/api/billing/checkout` (server-created Stripe Checkout only, no client-side entitlement grant) | ACTIVE |
 | `/flow-cards` | student, admin | entitled† | FlowCards | `/api/practice/next`, `/api/practice/answer` (with usage limits) | RETIRED |
 | `/structured-practice` | student, admin | entitled† | StructuredPractice | `/api/practice/next`, `/api/practice/answer` (with usage limits) | RETIRED |
-| `/profile` | student, guardian, admin | free | Settings for a student or admin (UI-58: Profile, Account, Guardian, Billing, Appearance; `?tab=` selects the section); UserProfile in GuardianShell for a guardian (G4-08) | `/api/profile`, `PATCH /api/profile/name`, `/api/calendar/profile` (GET, PUT), `POST /api/auth/change-password`, `/api/account/email-suppression`, `POST /api/account/delete`, `/api/students/:studentId/links`, `/api/students/:studentId/link-code` (+`/regenerate`, `/invite`), `/api/billing/status`, `POST /api/billing/portal`, `/api/billing/cancel-state`, `POST /api/billing/cancel`, `POST /api/billing/cancel/undo` | ACTIVE |
+| `/profile` | student, guardian, admin | free | Settings for a student or admin (UI-58: Profile, Account, Guardian, Billing, Appearance; `?tab=` selects the section); UserProfile in GuardianShell for a guardian (G4-08) | `/api/profile`, `PATCH /api/profile/name`, `/api/calendar/profile` (GET, PUT), `POST /api/auth/change-password`, `/api/account/email-suppression`, `POST /api/account/delete`, `/api/students/:studentId/links`, `DELETE /api/students/:studentId/program`, `/api/students/:studentId/link-code` (+`/regenerate`, `/invite`), `/api/billing/status`, `POST /api/billing/portal`, `/api/billing/cancel-state`, `POST /api/billing/cancel`, `POST /api/billing/cancel/undo` | ACTIVE |
 | `/help` | student, admin | free | HelpPage (UI-58; OQ-46: the rail's Help, the avatar menu's Help and the footer's "Help and FAQs") | N/A (static; Contact support is `mailto:`) | ACTIVE |
 | `/settings` | public | free | Redirect→`/profile` (client, history replace; query and hash kept; production re-test 2026-10-08 item E) | N/A | ACTIVE |
 | `/profile/complete` | student, guardian, admin | free | ProfileComplete | `/api/profile`, `/api/legal/accept` | ACTIVE |

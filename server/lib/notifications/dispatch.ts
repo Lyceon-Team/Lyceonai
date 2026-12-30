@@ -44,7 +44,8 @@
  * recipient's preference are all read again.
  *
  * `eventType` narrows the queue to one event type: the 17:00 QOTD run sends `qotd_daily` only
- * (ruling item 3(3)); the daily sweep is the one retry path for every other type.
+ * (ruling item 3(3)); the daily sweep is the one retry path for every other type but the two
+ * program seat notices, which the billing-lapse job also sends (SCL-293; contract C6.2).
  */
 import { z } from "zod";
 import { supabaseServer } from "../../../apps/api/src/lib/supabase-server";
