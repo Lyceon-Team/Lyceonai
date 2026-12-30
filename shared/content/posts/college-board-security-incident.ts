@@ -33,7 +33,7 @@ const BLEEPING_REPORT: Source = {
 };
 const REUTERS_REPORT: Source = {
   label: "LiveNOW from FOX (with Reuters): College Board cyberattack exposes user data",
-  url: "https://www.yahoo.com/news/us/articles/college-board-cyberattack-exposes-user-031110506.html",
+  url: "https://www.livenowfox.com/news/college-board-cyberattack-exposes-user-data-disrupts-financial-aid-service",
 };
 const FBI_ARTEX_REPORT: Source = {
   label: "BleepingComputer: FBI warns ARTEX hacking tool is powering global cyberattacks",
