@@ -9061,7 +9061,7 @@ CREATE FUNCTION public.exam_renewal_no_answer_candidates(p_window_days integer, 
          p.occasion_key,
          e.stripe_subscription_id,
          CASE
-           WHEN NOT public.entitlement_active(p.student_id) THEN 'skipped_no_entitlement'
+           WHEN NOT public.own_plan_active(p.student_id) THEN 'skipped_no_entitlement'
            WHEN e.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'
            WHEN sp.target_exam_date IS NOT NULL
             AND sp.target_exam_date >
@@ -9381,7 +9381,7 @@ CREATE FUNCTION public.exam_score_renewal_candidates(p_offset_days integer, p_ma
   )
   SELECT d.student_id, d.payer_profile_id, d.timezone, d.anchor, d.occasion_key,
          CASE
-           WHEN NOT public.entitlement_active(d.student_id) THEN 'skipped_no_entitlement'
+           WHEN NOT public.own_plan_active(d.student_id) THEN 'skipped_no_entitlement'
            -- Edge case 8: the subscription is already ending. Asking somebody to decide
            -- something they have already decided is worse than saying nothing.
            WHEN d.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'

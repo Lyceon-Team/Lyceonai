@@ -729,6 +729,72 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
     });
   });
 
+  describe("G-10: a seat never makes an ended plan look renewable", () => {
+    /** STUDENT's own plan ended; OTHER_STUDENT's runs. Both sat the exam 20 days ago. */
+    beforeEach(async () => {
+      await setPlan(STUDENT, "canceled");
+      await setPlan(OTHER_STUDENT, "active");
+      for (const id of [STUDENT, OTHER_STUDENT]) {
+        await addMember(PROGRAM, id, "student");
+        await pg.query(
+          `INSERT INTO public.student_study_profile
+             (student_id, timezone, target_exam_dates, study_days_mask, daily_minutes)
+           VALUES ($1, 'UTC', ARRAY[(now() AT TIME ZONE 'UTC')::date - 20], 127, 60)`,
+          [id],
+        );
+      }
+    });
+
+    afterEach(async () => {
+      await pg.query(
+        `DELETE FROM public.student_study_profile WHERE student_id = ANY ($1)`,
+        [[STUDENT, OTHER_STUDENT]],
+      );
+      await pg.query(
+        `DELETE FROM public.notification_events WHERE subject_profile_id = ANY ($1)`,
+        [[STUDENT, OTHER_STUDENT]],
+      );
+    });
+
+    const outcomes = async (sql: string): Promise<Record<string, unknown>> => {
+      const r = await pg.query<{ student_id: string; outcome: string | null }>(
+        sql,
+      );
+      return Object.fromEntries(r.rows.map((x) => [x.student_id, x.outcome]));
+    };
+
+    it("the post-exam prompt skips the ended plan and still asks about the running one", async () => {
+      expect(
+        await outcomes(
+          `SELECT student_id, outcome FROM public.exam_score_renewal_candidates(18, 45, 21)`,
+        ),
+      ).toEqual({
+        [STUDENT]: "skipped_no_entitlement",
+        [OTHER_STUDENT]: null,
+      });
+    });
+
+    it("the no-answer sweep skips the ended plan and still acts on the running one", async () => {
+      for (const id of [STUDENT, OTHER_STUDENT]) {
+        // The real emitter writes the prompt the sweep reads back.
+        await pg.query(
+          `SELECT public.exam_score_renewal_emit($1, 'exam_date',
+             (now() AT TIME ZONE 'UTC')::date - 20, NULL, 'exam_score_report_requested')`,
+          [id],
+        );
+      }
+      expect(
+        await outcomes(
+          `SELECT student_id, outcome
+             FROM public.exam_renewal_no_answer_candidates(14, 500, now() + interval '15 days')`,
+        ),
+      ).toEqual({
+        [STUDENT]: "skipped_no_entitlement",
+        [OTHER_STUDENT]: null,
+      });
+    });
+  });
+
   describe("P1-6: the owner's program file", () => {
     const input = {
       name: "New program",

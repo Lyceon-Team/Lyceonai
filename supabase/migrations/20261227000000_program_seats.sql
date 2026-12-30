@@ -25,11 +25,17 @@
 --   * program_members_sync_tutor_conversations: a seat starting or ending runs the function a plan
 --     change runs, so LISA history leaves or joins the 7-day deletion clock. An end date passing
 --     is not a write; the daily billing-lapse job ends those seats (billing-lapse.ts).
+--   * exam_score_renewal_candidates, exam_renewal_no_answer_candidates: the two questions about
+--     renewing a plan after an exam ask own_plan_active, because a seat renews nothing (plan G-10;
+--     Karl, 2026-12-30).
 --
 -- OWNER-RUN. Karl applies to prod, before the code that reads these functions is deployed.
 -- DO NOT auto-apply.
 --
 -- rollback (in this order; seats and memberships are lost):
+--   re-run the CREATE OR REPLACE FUNCTION public.exam_score_renewal_candidates block of
+--     20261029000000_test_dates_and_consent_guard.sql, and the
+--     public.exam_renewal_no_answer_candidates block of 20261015000000_exam_score_renewal_decision.sql;
 --   re-run the CREATE OR REPLACE FUNCTION public.entitlement_active block and grants of
 --     20261211000000_billing_lapse.sql;
 --   re-run the CREATE OR REPLACE FUNCTION public.guardian_view_decision block and its COMMENT from
@@ -203,5 +209,142 @@ CREATE TRIGGER program_members_sync_tutor_conversations
   FOR EACH ROW
   WHEN (NEW.member_type = 'student')
   EXECUTE FUNCTION public.sync_tutor_conversations_on_entitlement_change();
+
+-- ---------------------------------------------------------------------------
+-- 5. G-10: only a running plan has a renewal to decide
+-- ---------------------------------------------------------------------------
+-- Both bodies restated from their last definitions (20261029000000 and 20261015000000) with one
+-- change each: they ask own_plan_active, not entitlement_active. A seat gives access but renews
+-- nothing, so a student with a seat and an ended plan is not asked about that plan.
+CREATE OR REPLACE FUNCTION public.exam_score_renewal_candidates(
+  p_offset_days        integer,
+  p_max_exam_age_days  integer,
+  p_lead_days          integer,
+  p_limit              integer     DEFAULT 500,
+  p_now                timestamptz DEFAULT now()
+) RETURNS TABLE (
+  student_id        uuid,
+  payer_profile_id  uuid,
+  timezone          text,
+  anchor            text,
+  occasion_key      date,
+  outcome           text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+  WITH resolved AS (
+    SELECT e.profile_id                          AS student_id,
+           e.payer_profile_id,
+           e.cancel_at_period_end,
+           e.current_period_end,
+           COALESCE(sp.timezone, 'UTC')          AS timezone,
+           -- SCL-223: the occasion among the student's dates, chosen so that one stored date
+           -- behaves exactly as the single column did (see study_profile_occasion_exam_date).
+           public.study_profile_occasion_exam_date(
+             COALESCE(sp.target_exam_dates, '{}'::date[]),
+             (p_now AT TIME ZONE COALESCE(sp.timezone, 'UTC'))::date,
+             p_max_exam_age_days
+           )                                     AS target_exam_date,
+           (p_now AT TIME ZONE COALESCE(sp.timezone, 'UTC'))::date AS today_local
+      FROM public.entitlements e
+      LEFT JOIN public.student_study_profile sp ON sp.student_id = e.profile_id
+  ),
+  due AS (
+    SELECT r.student_id, r.payer_profile_id, r.timezone, r.cancel_at_period_end,
+           'exam_date'::text  AS anchor,
+           r.target_exam_date AS occasion_key
+      FROM resolved r
+     WHERE r.target_exam_date IS NOT NULL
+       AND r.target_exam_date <= r.today_local - p_offset_days
+       AND r.target_exam_date >= r.today_local - p_max_exam_age_days
+    UNION ALL
+    SELECT r.student_id, r.payer_profile_id, r.timezone, r.cancel_at_period_end,
+           'billing_cycle'::text,
+           (r.current_period_end AT TIME ZONE r.timezone)::date
+      FROM resolved r
+     WHERE r.current_period_end IS NOT NULL
+       AND (r.target_exam_date IS NULL
+            OR r.target_exam_date < r.today_local - p_max_exam_age_days)
+       AND (r.current_period_end AT TIME ZONE r.timezone)::date >  r.today_local
+       AND (r.current_period_end AT TIME ZONE r.timezone)::date - p_lead_days <= r.today_local
+  )
+  SELECT d.student_id, d.payer_profile_id, d.timezone, d.anchor, d.occasion_key,
+         CASE
+           WHEN NOT public.own_plan_active(d.student_id) THEN 'skipped_no_entitlement'
+           -- Edge case 8: the subscription is already ending. Asking somebody to decide
+           -- something they have already decided is worse than saying nothing.
+           WHEN d.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'
+           -- Edge case 6, at the prompt as well as at the sweep: a student who answered is not
+           -- asked again.
+           WHEN EXISTS (SELECT 1 FROM public.exam_renewal_decisions x
+                         WHERE x.student_id   = d.student_id
+                           AND x.occasion_key = d.occasion_key) THEN 'skipped_answered'
+           ELSE NULL
+         END AS outcome
+    FROM due d
+   ORDER BY d.student_id, d.anchor, d.occasion_key
+   LIMIT p_limit;
+$$;
+REVOKE ALL ON FUNCTION public.exam_score_renewal_candidates(integer, integer, integer, integer, timestamptz)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.exam_score_renewal_candidates(integer, integer, integer, integer, timestamptz)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.exam_renewal_no_answer_candidates(
+  p_window_days integer,
+  p_limit       integer     DEFAULT 500,
+  p_now         timestamptz DEFAULT now()
+) RETURNS TABLE (
+  student_id             uuid,
+  anchor                 text,
+  occasion_key           date,
+  stripe_subscription_id text,
+  outcome                text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+  WITH prompts AS (
+    SELECT ne.subject_profile_id                     AS student_id,
+           ne.payload ->> 'anchor'                   AS anchor,
+           (ne.payload ->> 'occasion_key')::date     AS occasion_key,
+           MIN(ne.created_at)                        AS prompted_at
+      FROM public.notification_events ne
+     WHERE ne.event_type IN ('exam_score_report_requested', 'renewal_decision_requested')
+     GROUP BY 1, 2, 3
+  )
+  SELECT p.student_id,
+         p.anchor,
+         p.occasion_key,
+         e.stripe_subscription_id,
+         CASE
+           WHEN NOT public.own_plan_active(p.student_id) THEN 'skipped_no_entitlement'
+           WHEN e.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'
+           WHEN sp.target_exam_date IS NOT NULL
+            AND sp.target_exam_date >
+                (p_now AT TIME ZONE COALESCE(sp.timezone, 'UTC'))::date
+                                                            THEN 'skipped_new_exam_date'
+           WHEN EXISTS (SELECT 1 FROM public.exam_renewal_decisions x
+                         WHERE x.student_id   = p.student_id
+                           AND x.occasion_key = p.occasion_key
+                           AND x.decision     = 'retaking')  THEN 'skipped_answered'
+           ELSE NULL
+         END AS outcome
+    FROM prompts p
+    JOIN public.entitlements e ON e.profile_id = p.student_id
+    LEFT JOIN public.student_study_profile sp ON sp.student_id = p.student_id
+   WHERE p.prompted_at <= p_now - make_interval(days => p_window_days)
+   ORDER BY p.student_id, p.occasion_key
+   LIMIT p_limit;
+$$;
+REVOKE ALL ON FUNCTION public.exam_renewal_no_answer_candidates(integer, integer, timestamptz)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.exam_renewal_no_answer_candidates(integer, integer, timestamptz)
+  TO service_role;
 
 COMMIT;
