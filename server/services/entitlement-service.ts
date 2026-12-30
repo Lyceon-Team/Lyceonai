@@ -18,7 +18,7 @@
  *
  * expected outcome: `isEntitlementActiveForProfile(profileId)` returns the canonical
  * grace-inclusive verdict (active, trialing, or past_due until its grace deadline,
- * SCL-289) for the given profile id (= the user's
+ * SCL-289; or a live program seat, SCL-292) for the given profile id (= the user's
  * auth id; entitlements are student-scoped and keyed by profiles.id per genesis §20–24).
  *
  * trade-offs / edge cases:
@@ -46,7 +46,8 @@ export class EntitlementService {
    * Returns true iff the profile has a canonical active entitlement
    * (status IN ('active','trialing'), or 'past_due' until `grace_period_ends_at`
    * — grace-inclusive per owner ruling 2026-06-14, widened to include `trialing`
-   * by SCL-029, given Doc 01 §21's deadline by SCL-289 (migration 20261211000000)).
+   * by SCL-029, given Doc 01 §21's deadline by SCL-289 (migration 20261211000000)),
+   * or a live program seat (SCL-292).
    * Fails closed (false) on any RPC error.
    */
   static async isEntitlementActiveForProfile(
@@ -106,6 +107,29 @@ export class EntitlementService {
     }
 
     return { ok: true, active: data === true };
+  }
+
+  /**
+   * @spec [Doc 01 V8 §20; SCL-292] | @implemented [2026-12-27]
+   *
+   * plain English: does this profile hold a live program seat? For DISPLAY only (who provides the
+   * plan): access already counts the seat inside `entitlement_active`. Throws on a failed read, so
+   * a failure is never shown as "no seat".
+   */
+  static async readProgramSeatActive(profileId: string): Promise<boolean> {
+    const { data, error } = await supabaseServer.rpc("program_seat_active", {
+      p_profile_id: profileId,
+    });
+    if (error) {
+      logger.error(
+        "ENTITLEMENT",
+        "rpc_failed",
+        "program_seat_active RPC failed",
+        { profileId, ...classifyError(error) },
+      );
+      throw new Error("program_seat_active() was unreadable");
+    }
+    return data === true;
   }
 
   /**

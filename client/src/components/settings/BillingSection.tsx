@@ -1,5 +1,5 @@
 /**
- * Settings → Billing: three states from `managedBy` and the plan.
+ * Settings → Billing: four states from `managedBy` and the plan.
  *
  * @spec [DESIGN.md §4 Settings "Billing" (self: Manage billing, which opens Stripe; guardian:
  *        "Managed by your guardian", no button; free: See plans); prototype Settings.dc.html;
@@ -12,6 +12,8 @@
  *   - guardian: `managedBy === "guardian"` (a plan with a subscription, and the student is not a
  *     Stripe customer): "Managed by your guardian", and no button, because the portal would
  *     answer 409 NO_STRIPE_CUSTOMER (F-40).
+ *   - program: `managedBy === "program"` (a program seat is the student's only plan, SCL-292):
+ *     "Your program provides your plan.", and no button, because there is nothing to pay or cancel.
  *   - self: the server says the plan is in good standing or needs a payment update: the status
  *     label and Manage billing, which opens the student's own Stripe portal through the one
  *     portal hook (`POST /api/billing/portal`).
@@ -51,9 +53,9 @@ import {
   SheetBox,
 } from "./settings-ui";
 
-type BillingView = "self" | "guardian" | "free";
+type BillingView = "self" | "guardian" | "program" | "free";
 
-/** Pure: which of the three Billing states the server's answer means. */
+/** Pure: which of the four Billing states the server's answer means. */
 function billingView(
   status: Pick<
     BillingStatus,
@@ -61,6 +63,7 @@ function billingView(
   >,
 ): BillingView {
   if (status.managedBy === "guardian") return "guardian";
+  if (status.managedBy === "program") return "program";
   if (status.effectiveAccess || status.needsPaymentUpdate) return "self";
   return "free";
 }
@@ -105,6 +108,17 @@ function BillingState({ status }: { status: BillingStatus }): JSX.Element {
         <p className="m-0 text-[17px] leading-relaxed text-lyc-ink">
           Managed by your guardian. They handle payment and renewal from their
           own account.
+        </p>
+      </SheetBox>
+    );
+  }
+
+  if (view === "program") {
+    return (
+      <SheetBox data-testid="settings-billing-program">
+        <BoxHeading>Lyceon plan</BoxHeading>
+        <p className="m-0 text-[17px] leading-relaxed text-lyc-ink">
+          Your program provides your plan.
         </p>
       </SheetBox>
     );

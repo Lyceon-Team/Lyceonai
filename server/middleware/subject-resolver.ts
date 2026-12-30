@@ -8,8 +8,9 @@
  *   2026-08-27 OQ1/OQ5] | @implemented [2026-08-27]
  *
  * plain English: THE chokepoint. It turns the PRINCIPAL (who is calling) into the
- * SUBJECT (whose data this is) and puts the answer on `req.subject`. Self and
- * guardian are two branches of ONE resolver, not two routes. Below this
+ * SUBJECT (whose data this is) and puts the answer on `req.subject`. Self,
+ * guardian and program staff (SCL-292, `allow_program`) are branches of ONE
+ * resolver, not separate routes. Below this
  * middleware no handler learns the caller's role — that is enforced mechanically
  * by scripts/ci/subject-resolver-chokepoint-gate.mjs, not by convention.
  *
@@ -128,7 +129,7 @@ export async function resolveSubject(
     requestId,
   });
 
-  if (decision !== "allow") {
+  if (decision !== "allow" && decision !== "allow_program") {
     if (decision === "student_unentitled") {
       res.status(402).json({
         error: "Subscription required",
@@ -158,6 +159,9 @@ export async function resolveSubject(
     return;
   }
 
-  req.subject = { studentId, via: "guardian" };
+  req.subject = {
+    studentId,
+    via: decision === "allow_program" ? "program" : "guardian",
+  };
   next();
 }

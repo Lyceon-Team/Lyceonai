@@ -15,8 +15,8 @@ const ROOT = path.resolve(__dirname, "..", "..");
 
 // Anchor on the canonical CREATE OR REPLACE block so we never read the contract's "before"
 // comparison table (which intentionally still shows the old {active,past_due} set).
-const ANCHOR = "CREATE OR REPLACE FUNCTION public.entitlement_active";
-const DEFINITION = /^CREATE OR REPLACE FUNCTION public\.entitlement_active\b/m;
+const ANCHOR = "CREATE OR REPLACE FUNCTION public.own_plan_active";
+const DEFINITION = /^CREATE OR REPLACE FUNCTION public\.own_plan_active\b/m;
 
 /**
  * The entitled statuses named by the function's body: every literal in a `status IN (...)` list and
@@ -54,7 +54,8 @@ function extractEntitlementStatusSet(file: string): Set<string> {
 /**
  * The migration that LAST defines the function: a test pinned to an earlier definer reads a body
  * the pipeline has already replaced (CLAUDE.md, "A migration that replaces a function body
- * orphans its mutations"). Re-pointed 2026-11-24 when 20261211000000 (SCL-289) redefined it.
+ * orphans its mutations"). Re-pointed 2026-11-24 when 20261211000000 (SCL-289) redefined it, and
+ * 2026-12-27 when 20261227000000 (SCL-292) moved the body, unchanged, into `own_plan_active`.
  */
 function lastDefiner(): string {
   const dir = path.join(ROOT, "supabase/migrations");
@@ -63,7 +64,7 @@ function lastDefiner(): string {
     .sort()
     .filter((f) => DEFINITION.test(readFileSync(path.join(dir, f), "utf8")));
   const last = files[files.length - 1];
-  expect(last, "no migration defines entitlement_active").toBeDefined();
+  expect(last, "no migration defines own_plan_active").toBeDefined();
   return `supabase/migrations/${last as string}`;
 }
 
@@ -84,9 +85,9 @@ describe("ENTITLEMENT-001 — entitlement_active SQL ↔ SP-25 contract status p
     );
   });
 
-  it("is the 20261211000000 definition, and past_due is entitled only until its grace deadline (SCL-289)", () => {
+  it("is the 20261227000000 definition, and past_due is entitled only until its grace deadline (SCL-289)", () => {
     expect(SQL_FILE).toBe(
-      "supabase/migrations/20261211000000_billing_lapse.sql",
+      "supabase/migrations/20261227000000_program_seats.sql",
     );
     const body = functionBody(SQL_FILE).replace(/\s+/g, " ");
     expect(body).toContain(

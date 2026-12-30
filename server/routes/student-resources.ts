@@ -424,7 +424,8 @@ router.get(
  *
  * plain English: a guardian gets the STREAK from the KPI routes and nothing else. R3 removed
  * the 7-day questions and 7-day accuracy tiles, and "remove" means the server stops sending
- * the counters, not that the client stops drawing them. So, for `via === 'guardian'`:
+ * the counters, not that the client stops drawing them. So, for any caller but the student
+ * (`via !== 'self'`: a linked guardian, or program staff since SCL-292):
  *   - `kpi/overall` is `{ currentStreakDays }`, read by a SELECT of that one column;
  *   - `kpi/sections` and `kpi/domains` are empty lists — every row they carry is a count or an
  *     accuracy — with §10.4's empty-list semantics: 200 and `[]`, never a 403 that would say
@@ -436,14 +437,14 @@ router.get(
  */
 resource(STUDENT_RESOURCE_PATHS.kpiSections, async (subject) => ({
   sections:
-    subject.via === "guardian"
+    subject.via !== "self"
       ? []
       : await readSectionKpi({ studentId: subject.studentId }),
 }));
 
 resource(STUDENT_RESOURCE_PATHS.kpiDomains, async (subject) => ({
   domains:
-    subject.via === "guardian"
+    subject.via !== "self"
       ? []
       : await readDomainKpi({ studentId: subject.studentId }),
 }));
@@ -457,7 +458,7 @@ resource(STUDENT_RESOURCE_PATHS.kpiDomains, async (subject) => ({
  * a schema update fails CI's wire-contract test rather than a student's dashboard.
  */
 resource(STUDENT_RESOURCE_PATHS.kpiOverall, async (subject) => {
-  if (subject.via === "guardian") {
+  if (subject.via !== "self") {
     return guardianKpiOverallSchema.parse(
       await readGuardianKpiOverall(subject.studentId),
     );

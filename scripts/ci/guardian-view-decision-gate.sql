@@ -44,7 +44,7 @@ BEGIN
   SELECT string_agg(format('%s (got %s)', e.sig, coalesce(md5(replace(p.prosrc, chr(13), '')), 'MISSING')), '; ')
     INTO v_bad
   FROM (VALUES
-    ('public.guardian_view_decision(uuid,uuid)',       'c54e5697c856f817b6071d195bd37188')
+    ('public.guardian_view_decision(uuid,uuid)',       'f661644a0a62d419ea2a4821b813b587')
   ) AS e(sig, md5_expected)
   LEFT JOIN pg_proc p ON p.oid = to_regprocedure(e.sig)
   WHERE p.oid IS NULL OR md5(replace(p.prosrc, chr(13), '')) <> e.md5_expected;

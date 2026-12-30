@@ -26,6 +26,10 @@ Each email is sent once per subscription and milestone (`billing_lapse_notices`)
 - A `past_due` row with no deadline keeps Pro until the daily job sets it to the earliest unpaid invoice + 7 days.
 - The deadline is authoritative: when it passes, Pro ends at that moment whatever Stripe's retries are doing, and the next daily run cancels the subscription in Stripe.
 
+## Program seats
+
+A program's `ends_at` (SCL-292) works the same way: a student's access from the program stops at that moment, with no write. The next daily run ends the program's student seats, which puts their LISA history on the 7-day deletion clock unless they have a plan of their own. This step runs first, before the site-address check and every Stripe call. To end a program early: `scripts/ops/program-create.sql` with `end_code`.
+
 ## Daily job
 
 `GET /api/internal/billing-lapse`, Vercel cron `30 20 * * *` (after the 20:00 renewal job, so a subscription it set to cancel at period end the same day is skipped). CRON_SECRET-gated. The JSON summary:
@@ -34,11 +38,11 @@ Each email is sent once per subscription and milestone (`billing_lapse_notices`)
 { "ok": true, "job": "billing_lapse", "summary": {
   "cardNeeded": { "considered": 0, "sent": 0, "alreadySent": 0, "hasCard": 0, "cancelAtPeriodEnd": 0,
                   "zeroAmount": 0, "notInBand": 0, "skippedUnder13": 0, "skippedOther": 0, "failed": 0 },
-  "graceBackfilled": 0, "deadlineCancelled": 0,
+  "programSeatsEnded": 0, "graceBackfilled": 0, "deadlineCancelled": 0,
   "accessEnded": { "sent": 0, "skippedUnder13": 0, "failed": 0 }, "errors": 0 } }
 ```
 
-A 500 means at least one subscription failed (counted in `errors` or `failed`); the others still ran. Logs: `BILLING_LAPSE job_done`, with digested subscription ids only.
+A 500 means at least one subscription, or the program-seat step, failed (counted in `errors` or `failed`); the others still ran. Logs: `BILLING_LAPSE job_done`, with digested subscription ids only.
 
 ## Checks (owner-run, production, read-only)
 

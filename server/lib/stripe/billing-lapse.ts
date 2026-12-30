@@ -328,6 +328,39 @@ async function touchExpiredDeadline(
   }
 }
 
+/**
+ * @spec [SCL-292; Program_View_Plan.md P1-7; Karl, 2026-12-27, change 1] | @implemented [2026-12-27]
+ *
+ * plain English: ends the student seats of every program whose end date has passed. Access already
+ * stopped on that date with no write, so, like `touchExpiredDeadline`, this is the write that lets
+ * the trigger on `program_members` put the student's LISA history on the deletion clock. A seat
+ * ends once, so a rerun moves nothing. Returns how many seats it ended.
+ */
+async function endExpiredProgramSeats(now: Date): Promise<number> {
+  const { data: programs, error } = await supabaseServer
+    .from("programs")
+    .select("id")
+    .lte("ends_at", now.toISOString());
+  if (error) {
+    throw new Error(`billing lapse: program read failed: ${error.message}`);
+  }
+  const ids = ((programs ?? []) as { id: string }[]).map((p) => p.id);
+  if (ids.length === 0) return 0;
+  const { data: ended, error: writeError } = await supabaseServer
+    .from("program_members")
+    .update({ status: "ended", ended_at: now.toISOString() })
+    .in("program_id", ids)
+    .eq("member_type", "student")
+    .eq("status", "active")
+    .select("id");
+  if (writeError) {
+    throw new Error(
+      `billing lapse: program seat end failed: ${writeError.message}`,
+    );
+  }
+  return (ended ?? []).length;
+}
+
 export async function clearGrace(subscriptionId: string): Promise<void> {
   const { error } = await supabaseServer
     .from("entitlements")
@@ -631,6 +664,7 @@ export type BillingLapseJobSummary = {
     skippedOther: number;
     failed: number;
   };
+  programSeatsEnded: number;
   graceBackfilled: number;
   deadlineCancelled: number;
   deadlineSelfCancelSkipped: number;
@@ -684,6 +718,7 @@ export async function runBillingLapseJob(
       skippedOther: 0,
       failed: 0,
     },
+    programSeatsEnded: 0,
     graceBackfilled: 0,
     deadlineCancelled: 0,
     deadlineSelfCancelSkipped: 0,
@@ -698,13 +733,27 @@ export async function runBillingLapseJob(
       reason: err instanceof Error ? err.message : "unknown",
     });
   };
+  // 0. First, so neither a missing site address nor Stripe can stop it.
+  try {
+    summary.programSeatsEnded = await endExpiredProgramSeats(now);
+  } catch (err) {
+    summary.errors += 1;
+    summary.ok = false;
+    logger.error(
+      COMPONENT,
+      "program_seats",
+      "Ending expired program seats failed",
+      undefined,
+      { reason: err instanceof Error ? err.message : "unknown" },
+    );
+  }
   if (!deps.siteUrl) {
     logger.error(
       COMPONENT,
       "no_site_url",
       "PUBLIC_SITE_URL is not set; no lapse email can carry a link",
     );
-    return { ...summary, ok: false, errors: 1 };
+    return { ...summary, ok: false, errors: summary.errors + 1 };
   }
 
   // 1. Card needed: renewing within the lookahead, in good standing, not already stopping.
@@ -857,6 +906,7 @@ export async function runBillingLapseJob(
   logger.info(COMPONENT, "job_done", "Billing lapse job finished", {
     ok: summary.ok,
     cardNeeded: summary.cardNeeded,
+    programSeatsEnded: summary.programSeatsEnded,
     graceBackfilled: summary.graceBackfilled,
     deadlineCancelled: summary.deadlineCancelled,
     accessEnded: summary.accessEnded,

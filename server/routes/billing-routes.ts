@@ -72,7 +72,7 @@ import {
 } from "../lib/stripe/guardian-checkout";
 import { listGuardianFundingSubscriptions } from "../lib/stripe/guardian-subscriptions";
 import { evaluateSubjectPurchaseEligibility } from "../lib/stripe/purchase-eligibility";
-import { resolveEntitlementDisplay } from "../lib/entitlement-display";
+import { resolveEntitlementDisplayFor } from "../lib/entitlement-display";
 import { EntitlementService } from "../services/entitlement-service";
 import {
   checkoutIdempotencyKey,
@@ -869,11 +869,14 @@ router.get(
          * `access.hasPremiumAccess` is itself computed by that function inside
          * the fold, so the two cannot disagree here either.
          */
-        const display = resolveEntitlementDisplay({
-          standingGood: access.studentStandingGood,
-          tier: access.studentEntitlementTier,
-          status: access.studentEntitlementStatus,
-        });
+        const display = await resolveEntitlementDisplayFor(
+          access.studentUserId,
+          {
+            standingGood: access.studentStandingGood,
+            tier: access.studentEntitlementTier,
+            status: access.studentEntitlementStatus,
+          },
+        );
         const hasBillingAccount =
           (await getProfileStripeCustomerId(userId)) !== null;
         return res.json({
@@ -973,14 +976,14 @@ router.get(
       // that makes one endpoint's two branches read as two endpoints.
       const status = entitlement?.status ?? "missing";
       const currentPeriodEnd = entitlement?.current_period_end ?? null;
-      const display = resolveEntitlementDisplay({
+      const display = await resolveEntitlementDisplayFor(userId, {
         standingGood: standing.active,
         tier,
         status,
       });
 
       return res.json({
-        plan: tier,
+        plan: display.providedByProgram ? "premium" : tier,
         stripeStatus: status,
         currentPeriodEnd,
         stripeSubscriptionId: entitlement?.stripe_subscription_id ?? null,
@@ -993,6 +996,7 @@ router.get(
         managedBy: deriveBillingManagedBy({
           hasSubscription: Boolean(entitlement?.stripe_subscription_id),
           isStripeCustomer: customerId !== null,
+          providedByProgram: display.providedByProgram,
         }),
         requestId,
       });

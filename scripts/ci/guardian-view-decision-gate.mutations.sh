@@ -98,9 +98,9 @@ echo "=== (1) M1: drop status = 'active' from the gate body ==="
 mutate "M1" "GATE 0 FAIL" "$MIG" \
 "        AND gl.student_profile_id  = p_student_id
         AND gl.status              = 'active'
-    ) THEN 'not_linked'" \
+    ) THEN CASE" \
 "        AND gl.student_profile_id  = p_student_id
-    ) THEN 'not_linked'"
+    ) THEN CASE"
 
 echo "=== (2) M2: a one-id backdoor no fixture exercises ==="
 mutate "M2" "GATE 0 FAIL" "$MIG" \

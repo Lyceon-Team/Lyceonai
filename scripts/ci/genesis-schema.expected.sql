@@ -8136,13 +8136,7 @@ CREATE FUNCTION public.entitlement_active(p_profile_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.entitlements e
-     WHERE e.profile_id = p_profile_id
-       AND (e.status IN ('active', 'trialing')
-            OR (e.status = 'past_due'
-                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
-  );
+  SELECT public.own_plan_active(p_profile_id) OR public.program_seat_active(p_profile_id);
 $$;
 
 
@@ -9067,7 +9061,7 @@ CREATE FUNCTION public.exam_renewal_no_answer_candidates(p_window_days integer, 
          p.occasion_key,
          e.stripe_subscription_id,
          CASE
-           WHEN NOT public.entitlement_active(p.student_id) THEN 'skipped_no_entitlement'
+           WHEN NOT public.own_plan_active(p.student_id) THEN 'skipped_no_entitlement'
            WHEN e.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'
            WHEN sp.target_exam_date IS NOT NULL
             AND sp.target_exam_date >
@@ -9387,7 +9381,7 @@ CREATE FUNCTION public.exam_score_renewal_candidates(p_offset_days integer, p_ma
   )
   SELECT d.student_id, d.payer_profile_id, d.timezone, d.anchor, d.occasion_key,
          CASE
-           WHEN NOT public.entitlement_active(d.student_id) THEN 'skipped_no_entitlement'
+           WHEN NOT public.own_plan_active(d.student_id) THEN 'skipped_no_entitlement'
            -- Edge case 8: the subscription is already ending. Asking somebody to decide
            -- something they have already decided is worse than saying nothing.
            WHEN d.cancel_at_period_end IS TRUE             THEN 'skipped_cancel_pending'
@@ -11387,7 +11381,19 @@ CREATE FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id u
       WHERE gl.guardian_profile_id = p_guardian_id
         AND gl.student_profile_id  = p_student_id
         AND gl.status              = 'active'
-    ) THEN 'not_linked'
+    ) THEN CASE
+      WHEN EXISTS (
+        SELECT 1 FROM public.program_members staff
+          JOIN public.program_members seat ON seat.program_id = staff.program_id
+        WHERE staff.profile_id  = p_guardian_id
+          AND staff.member_type = 'staff'
+          AND staff.status      = 'active'
+          AND seat.profile_id   = p_student_id
+          AND seat.member_type  = 'student'
+          AND seat.status       = 'active'
+      ) AND public.program_seat_active(p_student_id) THEN 'allow_program'
+      ELSE 'not_linked'
+    END
     WHEN NOT public.entitlement_active(p_student_id) THEN 'student_unentitled'
     ELSE 'allow'
   END;
@@ -11398,7 +11404,7 @@ $$;
 -- Name: FUNCTION guardian_view_decision(p_guardian_id uuid, p_student_id uuid); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id uuid) IS 'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3), and its only form: the server''s subject resolver calls it on the service role. Returns allow | not_linked | student_unentitled. Service-role only: the guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs. The boolean forms guardian_can_view_student / _as were dropped with the RLS policies that called them (20261017000000, SCL-196).';
+COMMENT ON FUNCTION public.guardian_view_decision(p_guardian_id uuid, p_student_id uuid) IS 'THE guardian-visibility derivation (Doc 01 V8 §35 + §38.1, Doc 05B §10.1/§10.3; SCL-292). Returns allow | allow_program | not_linked | student_unentitled. Service-role only: the guardian id is an argument, so direct callers could otherwise probe arbitrary link pairs.';
 
 
 --
@@ -12468,6 +12474,24 @@ $$;
 
 
 --
+-- Name: own_plan_active(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.own_plan_active(p_profile_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.entitlements e
+     WHERE e.profile_id = p_profile_id
+       AND (e.status IN ('active', 'trialing')
+            OR (e.status = 'past_due'
+                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
+  );
+$$;
+
+
+--
 -- Name: password_recovery_live(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13085,6 +13109,26 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
+$$;
+
+
+--
+-- Name: program_seat_active(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_seat_active(p_profile_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.program_members m
+      JOIN public.programs p ON p.id = m.program_id
+     WHERE m.profile_id = p_profile_id
+       AND m.member_type = 'student'
+       AND m.status = 'active'
+       AND p.starts_at <= now()
+       AND p.ends_at > now()
+  );
 $$;
 
 
@@ -21540,6 +21584,46 @@ ALTER TABLE public.product_reviews ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 
 
 --
+-- Name: program_members; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.program_members (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    program_id uuid NOT NULL,
+    profile_id uuid NOT NULL,
+    member_type text NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    notice_version text,
+    joined_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    CONSTRAINT program_members_ended_has_time CHECK (((status = 'ended'::text) = (ended_at IS NOT NULL))),
+    CONSTRAINT program_members_member_type_check CHECK ((member_type = ANY (ARRAY['student'::text, 'staff'::text]))),
+    CONSTRAINT program_members_status_check CHECK ((status = ANY (ARRAY['active'::text, 'ended'::text]))),
+    CONSTRAINT program_members_student_saw_notice CHECK (((member_type = 'student'::text) = (notice_version IS NOT NULL)))
+);
+
+
+--
+-- Name: programs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.programs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    code text NOT NULL,
+    seat_limit integer NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    lisa_enabled boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT programs_code_format CHECK ((code ~ '^[2-9A-HJKMNP-Z]{6}$'::text)),
+    CONSTRAINT programs_ends_after_start CHECK ((ends_at > starts_at)),
+    CONSTRAINT programs_name_check CHECK ((btrim(name) <> ''::text)),
+    CONSTRAINT programs_seat_limit_check CHECK ((seat_limit > 0))
+);
+
+
+--
 -- Name: projection_refresh_outbox; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24414,6 +24498,30 @@ ALTER TABLE ONLY public.profiles
 
 
 --
+-- Name: program_members program_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: programs programs_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.programs
+    ADD CONSTRAINT programs_code_key UNIQUE (code);
+
+
+--
+-- Name: programs programs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.programs
+    ADD CONSTRAINT programs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: projection_refresh_outbox projection_refresh_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25610,6 +25718,20 @@ CREATE INDEX idx_profiles_stripe_customer ON public.profiles USING btree (stripe
 
 
 --
+-- Name: idx_program_members_profile; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_program_members_profile ON public.program_members USING btree (profile_id);
+
+
+--
+-- Name: idx_program_members_program; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_program_members_program ON public.program_members USING btree (program_id, status);
+
+
+--
 -- Name: idx_projection_refresh_outbox_unprocessed; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -26212,6 +26334,20 @@ CREATE UNIQUE INDEX profiles_student_link_code_key ON public.profiles USING btre
 
 
 --
+-- Name: program_members_one_active_seat; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX program_members_one_active_seat ON public.program_members USING btree (profile_id) WHERE ((member_type = 'student'::text) AND (status = 'active'::text));
+
+
+--
+-- Name: program_members_one_active_staff; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX program_members_one_active_staff ON public.program_members USING btree (program_id, profile_id) WHERE ((member_type = 'staff'::text) AND (status = 'active'::text));
+
+
+--
 -- Name: question_clusters_cluster_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -26601,6 +26737,13 @@ CREATE TRIGGER profiles_set_age BEFORE INSERT OR UPDATE OF date_of_birth ON publ
 --
 
 CREATE TRIGGER profiles_zz_signup_attribution BEFORE INSERT OR UPDATE OF signup_channel, signup_campaign, date_of_birth, is_under_13 ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.profiles_signup_attribution_guard();
+
+
+--
+-- Name: program_members program_members_sync_tutor_conversations; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER program_members_sync_tutor_conversations AFTER INSERT OR UPDATE OF status ON public.program_members FOR EACH ROW WHEN ((new.member_type = 'student'::text)) EXECUTE FUNCTION public.sync_tutor_conversations_on_entitlement_change();
 
 
 --
@@ -27676,6 +27819,22 @@ ALTER TABLE ONLY public.profiles
 
 ALTER TABLE ONLY public.profiles
     ADD CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: program_members program_members_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: program_members program_members_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.program_members
+    ADD CONSTRAINT program_members_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id) ON DELETE RESTRICT;
 
 
 --
@@ -29126,6 +29285,18 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY profiles_select_self ON public.profiles FOR SELECT USING ((id = auth.uid()));
 
+
+--
+-- Name: program_members; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.program_members ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: programs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.programs ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: projection_refresh_outbox; Type: ROW SECURITY; Schema: public; Owner: -
@@ -31949,6 +32120,14 @@ GRANT ALL ON FUNCTION public.ops_alert_record(p_id uuid, p_status text, p_now ti
 
 
 --
+-- Name: FUNCTION own_plan_active(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.own_plan_active(p_profile_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.own_plan_active(p_profile_id uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION password_recovery_live(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32106,6 +32285,14 @@ REVOKE ALL ON FUNCTION public.profiles_marketing_consent_guard() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION public.profiles_marketing_consent_log() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION program_seat_active(p_profile_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) TO service_role;
 
 
 --
@@ -34495,6 +34682,20 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.product_review_prompt_state TO servic
 --
 
 GRANT SELECT,INSERT ON TABLE public.product_reviews TO service_role;
+
+
+--
+-- Name: TABLE program_members; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.program_members TO service_role;
+
+
+--
+-- Name: TABLE programs; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.programs TO service_role;
 
 
 --

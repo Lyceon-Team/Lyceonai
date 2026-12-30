@@ -12,7 +12,7 @@ import { logger } from "../logger";
 import { emitGuardianLinkedFromShare } from "../lib/analytics/parent-share-events";
 import { EntitlementService } from "../services/entitlement-service";
 import { getEntitlementForProfile } from "../lib/account";
-import { resolveEntitlementDisplay } from "../lib/entitlement-display";
+import { resolveEntitlementDisplayFor } from "../lib/entitlement-display";
 import { guardianLinkCodeEntryRateLimit } from "../middleware/guardian-link-rate-limit";
 import {
   checkGuardianIsAdult,
@@ -271,7 +271,7 @@ router.get(
              * The client is handed the derived booleans, never the status enum,
              * so there is no second reading of the vocabulary in the browser.
              */
-            return resolveEntitlementDisplay({
+            return await resolveEntitlementDisplayFor(student.id, {
               standingGood,
               tier: entitlement?.tier ?? "free",
               status: entitlement?.status ?? "missing",
@@ -290,6 +290,7 @@ router.get(
               effectiveAccess: false,
               needsPaymentUpdate: false,
               lapsed: false,
+              providedByProgram: false,
             };
           }
         }),
