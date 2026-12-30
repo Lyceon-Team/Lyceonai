@@ -24,7 +24,7 @@ import { z } from "zod";
  * This list mirrors the SQL CASE arms exactly. The SQL is the derivation; this is
  * the wire vocabulary for it. If a future arm is added there, parsing here fails
  * closed rather than passing an unrecognised string to a caller that will treat
- * anything non-'allow' as a denial — which is the safe direction, but silently.
+ * anything but 'allow' or 'allow_program' as a denial — the safe direction, but silently.
  */
 const GUARDIAN_VIEW_DECISIONS = [
   "allow",

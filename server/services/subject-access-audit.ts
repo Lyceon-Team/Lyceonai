@@ -2,7 +2,8 @@
  * @spec [Doc 01 V8 §14 Layer 3 audit logging, §12.1 access-metadata only,
  *   Appendix B.7 `audit_logs`; owner rulings 2026-08-26 R7 (link auditing folds
  *   into `audit_logs`; no new table) and 2026-08-27 OQ5 (audit `via='guardian'`
- *   only — self-reads emit nothing)] | @implemented [2026-08-27]
+ *   only — self-reads emit nothing); SCL-292 (2026-12-27) adds `via='program'`]
+ *   | @implemented [2026-08-27]
  *
  * plain English: writes one `audit_logs` row per guardian-boundary access
  * decision. Granted or denied — a refused attempt to read a child's data is
