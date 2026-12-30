@@ -5029,6 +5029,79 @@ $$;
 
 
 --
+-- Name: claim_program_seat(text, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.claim_program_seat(p_code text, p_student_id uuid, p_notice_version text, p_request_id text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+DECLARE
+  v_student public.profiles;
+  v_program public.programs;
+  v_seat    record;
+  v_seat_id uuid;
+BEGIN
+  -- Always the student first, then the program, so two claims never wait on each other.
+  SELECT * INTO v_student FROM public.profiles
+   WHERE id = p_student_id AND role = 'student' AND deleted_at IS NULL
+   FOR NO KEY UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'claimant is not a student' USING ERRCODE = 'LY006';
+  END IF;
+  SELECT * INTO v_program FROM public.programs WHERE code = p_code FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('outcome', 'not_found');
+  END IF;
+  IF v_program.ends_at <= now() THEN
+    RETURN jsonb_build_object('outcome', 'ended');
+  END IF;
+  -- G-8: a seat is written only when access begins, so the LISA history trigger sees it.
+  IF v_program.starts_at > now() THEN
+    RETURN jsonb_build_object('outcome', 'not_started');
+  END IF;
+
+  SELECT m.id, m.program_id, p.ends_at INTO v_seat
+    FROM public.program_members m JOIN public.programs p ON p.id = m.program_id
+   WHERE m.profile_id = p_student_id AND m.member_type = 'student' AND m.status = 'active';
+  IF v_seat.program_id = v_program.id THEN
+    RETURN jsonb_build_object('outcome', 'claimed', 'seat_id', v_seat.id, 'created', false);
+  END IF;
+
+  IF v_student.date_of_birth IS NULL THEN
+    RETURN jsonb_build_object('outcome', 'birth_date_missing');
+  END IF;
+  -- The database's one "13 or older" rule.
+  IF NOT public.marketing_opt_in_age_eligible(v_student.date_of_birth) THEN
+    RETURN jsonb_build_object('outcome', 'under_13');
+  END IF;
+  IF v_seat.ends_at > now() THEN
+    RETURN jsonb_build_object('outcome', 'other_program');
+  END IF;
+  IF (SELECT count(*) FROM public.program_members
+       WHERE program_id = v_program.id AND member_type = 'student' AND status = 'active')
+     >= v_program.seat_limit THEN
+    RETURN jsonb_build_object('outcome', 'full');
+  END IF;
+
+  -- A seat whose program has ended, which the daily job has not reached yet.
+  UPDATE public.program_members SET status = 'ended', ended_at = now() WHERE id = v_seat.id;
+  INSERT INTO public.program_members (program_id, profile_id, member_type, notice_version)
+  VALUES (v_program.id, p_student_id, 'student', p_notice_version)
+  RETURNING id INTO v_seat_id;
+
+  INSERT INTO public.audit_logs (actor_profile_id, target_profile_id, action, changes, context)
+  VALUES (p_student_id, p_student_id, 'program_seat_joined',
+          jsonb_build_object('program_id', v_program.id, 'seat_id', v_seat_id,
+                             'notice_version', p_notice_version),
+          jsonb_build_object('request_id', p_request_id));
+
+  RETURN jsonb_build_object('outcome', 'claimed', 'seat_id', v_seat_id, 'created', true);
+END;
+$$;
+
+
+--
 -- Name: complete_and_anonymize_account(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -30832,6 +30905,14 @@ GRANT ALL ON FUNCTION public.chicago_day(p_at timestamp with time zone) TO servi
 
 REVOKE ALL ON FUNCTION public.claim_guardian_invite_audited(p_token_hash text, p_student_id uuid, p_request_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.claim_guardian_invite_audited(p_token_hash text, p_student_id uuid, p_request_id text) TO service_role;
+
+
+--
+-- Name: FUNCTION claim_program_seat(p_code text, p_student_id uuid, p_notice_version text, p_request_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.claim_program_seat(p_code text, p_student_id uuid, p_notice_version text, p_request_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.claim_program_seat(p_code text, p_student_id uuid, p_notice_version text, p_request_id text) TO service_role;
 
 
 --
