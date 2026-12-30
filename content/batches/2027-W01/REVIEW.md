@@ -9,7 +9,7 @@ monthly plan). Keep the four headings exactly as written; CI reads them
 -->
 
 Cycle: 2027-W01
-Batch PR: #PR
+Batch PR: #1577
 
 ## 1. Claude self-audit
 
