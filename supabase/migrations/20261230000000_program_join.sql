@@ -12,12 +12,17 @@
 --     program's row, so two students cannot share the last seat, and refuses before the start
 --     date, after the end date, under 13, with no birth date, when full, or while another
 --     program is running. A retry by the same student gets the same answer and writes nothing.
+--   * A program code looked up on /join has its own limit, 300 an hour per IP address (Karl,
+--     2026-12-27, change 2: a school's students share one address). The guardian invite limit
+--     stays at 60.
 --
 -- OWNER-RUN. Karl applies to prod, after 20261227000000 and before the code that calls these
 -- functions is deployed. DO NOT auto-apply.
 --
 -- rollback:
 --   DROP FUNCTION IF EXISTS public.claim_program_seat(text, uuid, text, text);
+--   UPDATE public.rate_limit_runtime_config SET value = value - 'program_code_lookup_ip'
+--    WHERE key = 'bucket_definitions';
 -- ---------------------------------------------------------------------------
 
 BEGIN;
@@ -102,5 +107,22 @@ $fn$;
 REVOKE ALL ON FUNCTION public.claim_program_seat(text, uuid, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_program_seat(text, uuid, text, text) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- 2. P2-1: the program code's own lookup limit
+-- ---------------------------------------------------------------------------
+UPDATE public.rate_limit_runtime_config
+   SET value = value || jsonb_build_object(
+         'program_code_lookup_ip', jsonb_build_object('limit', 300, 'window_seconds', 3600)),
+       updated_at = now()
+ WHERE key = 'bucket_definitions';
+DO $rl$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.rate_limit_runtime_config
+                  WHERE key = 'bucket_definitions' AND value ? 'program_code_lookup_ip') THEN
+    RAISE EXCEPTION 'program join migration: bucket_definitions row missing; program_code_lookup_ip was not seeded';
+  END IF;
+END
+$rl$;
 
 COMMIT;

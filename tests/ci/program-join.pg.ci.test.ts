@@ -18,13 +18,22 @@ import {
 } from "vitest";
 import { Client } from "pg";
 import type { NextFunction, Request, Response } from "express";
+import request from "supertest";
+import {
+  joinClaimResponseSchema,
+  joinLookupResponseSchema,
+  PROGRAM_JOIN_NOTICE_VERSION,
+} from "../../packages/shared/src/guardian-invite-schema";
 import { makePgSupabase, PG_AVAILABLE, pgConnConfig } from "../helpers/pg-supabase";
 import {
+  appFor,
   CODE,
   NO_BIRTH_DATE,
   OTHER_CODE,
   OTHER_PROGRAM,
+  PARENT,
   PROGRAM,
+  PROGRAM_NAME,
   resetPrograms,
   setupProgramDb,
   STUDENT,
@@ -46,6 +55,33 @@ vi.mock("../../server/middleware/supabase-auth", async (importOriginal) => ({
   requireSupabaseAuth: (req: Request, res: Response, next: NextFunction) =>
     req.user ? next() : res.status(401).json({ error: "unauthenticated" }),
 }));
+
+vi.mock(
+  "../../server/middleware/csrf-double-submit",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    doubleCsrfProtection: (_q: Request, _s: Response, next: NextFunction) =>
+      next(),
+  }),
+);
+
+/** One POST on the real join router, as `caller` (null: signed out). */
+async function join(
+  path: "lookup" | "claim",
+  caller: string | null,
+  body: Record<string, unknown>,
+): Promise<request.Response> {
+  const { default: router } = await import("../../server/routes/join-routes");
+  return request(appFor(caller, "/api/join", router))
+    .post(`/api/join/${path}`)
+    .set("x-vercel-forwarded-for", "203.0.113.9")
+    .send(body);
+}
+
+const joinBody = (code = CODE): Record<string, unknown> => ({
+  token: code,
+  noticeVersion: PROGRAM_JOIN_NOTICE_VERSION,
+});
 
 type Claim = { outcome: string; seat_id?: string; created?: boolean };
 
@@ -249,6 +285,102 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
         { role: "authenticated", may: false },
         { role: "service_role", may: true },
       ]);
+    });
+  });
+
+  describe("P2-1 and P2-3: the two /api/join routes", () => {
+    async function lookup(token: string): Promise<unknown> {
+      const res = await join("lookup", null, { token });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return joinLookupResponseSchema.parse(res.body).data;
+    }
+    async function buckets(): Promise<Record<string, number>> {
+      const r = await pg.query(
+        `SELECT bucket_key, sum(used_count)::int AS n FROM public.rate_limit_ledger_anon GROUP BY 1`,
+      );
+      return Object.fromEntries(r.rows.map((x) => [x.bucket_key, x.n]));
+    }
+    beforeEach(() => pg.query(`DELETE FROM public.rate_limit_ledger_anon`));
+
+    it("says which program a code is for, and nothing else, before anyone signs in", async () => {
+      expect(await lookup(CODE)).toEqual({
+        state: "program",
+        programName: PROGRAM_NAME,
+      });
+      // Read the way people type a code.
+      expect(await lookup(" abc 234 ")).toMatchObject({ state: "program" });
+      expect(await lookup("QQQ222")).toEqual({ state: "program_not_found" });
+      await setProgram("starts_at = now() + interval '1 hour'");
+      expect(await lookup(CODE)).toEqual({ state: "not_started" });
+      await setProgram("starts_at = now() - interval '2 hours', ends_at = now()");
+      expect(await lookup(CODE)).toEqual({ state: "ended" });
+      expect(await seats()).toEqual([]);
+    });
+
+    it("counts a code against its own limit of 300 an hour, and a guardian token against the old 60", async () => {
+      await lookup(CODE);
+      await lookup("QQQ222");
+      expect(await buckets()).toEqual({ program_code_lookup_ip: 2 });
+      expect(await lookup("Z".repeat(43))).toEqual({ state: "not_found" });
+      expect(await lookup("nonsense")).toEqual({ state: "not_found" });
+      expect(await buckets()).toEqual({
+        program_code_lookup_ip: 2,
+        guardian_invite_lookup_ip: 2,
+      });
+      const r = await pg.query(
+        `SELECT value -> 'program_code_lookup_ip' AS code, value -> 'guardian_invite_lookup_ip' AS token
+           FROM public.rate_limit_runtime_config WHERE key = 'bucket_definitions'`,
+      );
+      expect(r.rows[0]).toEqual({
+        code: { limit: 300, window_seconds: 3600 },
+        token: { limit: 60, window_seconds: 3600 },
+      });
+      await pg.query(`UPDATE public.rate_limit_ledger_anon SET used_count = 300
+                       WHERE bucket_key = 'program_code_lookup_ip'`);
+      expect((await join("lookup", null, { token: CODE })).status).toBe(429);
+    });
+
+    it("a student joins, and a retry gets the same answer and one seat", async () => {
+      for (let n = 0; n < 2; n++) {
+        const res = await join("claim", STUDENT, joinBody());
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+        expect(joinClaimResponseSchema.parse(res.body).data).toEqual({
+          outcome: "claimed",
+        });
+      }
+      expect(await seats()).toEqual([
+        {
+          program_id: PROGRAM,
+          profile_id: STUDENT,
+          status: "active",
+          notice_version: PROGRAM_JOIN_NOTICE_VERSION,
+        },
+      ]);
+    });
+
+    it.each([
+      ["a 12-year-old", TWELVE, CODE, "under_13"],
+      ["no birth date", NO_BIRTH_DATE, CODE, "birth_date_missing"],
+      ["an unknown code", STUDENT, "QQQ222", "program_not_found"],
+    ])("refuses %s, and no seat is written", async (_n, who, code, outcome) => {
+      const res = await join("claim", who, joinBody(code));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(joinClaimResponseSchema.parse(res.body).data).toEqual({ outcome });
+      expect(await seats()).toEqual([]);
+    });
+
+    it("refuses a claim that does not name the current notice, and one from anyone but a student", async () => {
+      for (const body of [
+        { token: CODE },
+        { token: CODE, noticeVersion: "an-older-notice" },
+      ]) {
+        const res = await join("claim", STUDENT, body);
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe("PROGRAM_NOTICE_OUTDATED");
+      }
+      expect((await join("claim", null, joinBody())).status).toBe(401);
+      expect((await join("claim", PARENT, joinBody())).status).toBe(403);
+      expect(await seats()).toEqual([]);
     });
   });
 });

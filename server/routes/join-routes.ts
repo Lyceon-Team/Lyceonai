@@ -21,6 +21,10 @@
  * (server/middleware/request-id.ts), so the token travels in the POST body only, and nothing
  * here logs it.
  *
+ * A program's code travels the same two routes in the same `token` field (SCL-292;
+ * Program_View_Plan.md P2-1, P2-3; Karl, 2026-12-27). It is answered first, by
+ * services/program-service.ts, and never reaches an invite, a guardian link or a charge.
+ *
  * Deliberately NOT behind the under-13 link gate (ruling 4): an under-13 student claims here
  * precisely to get the link that gate is waiting for.
  */
@@ -39,9 +43,12 @@ import { checkGuardianIsAdult } from "../lib/guardian-age";
 import { dispatchQueuedMessages } from "../lib/notifications/dispatch";
 import { notificationEventId } from "../lib/notifications/event-id";
 import { chargeGuardianInviteOnClaim } from "../lib/guardian-invite-card";
+import { claimProgramSeat, lookupProgram } from "../services/program-service";
 import { logger } from "../logger";
 import {
+  joinProgramRequestSchema,
   joinTokenRequestSchema,
+  PROGRAM_JOIN_NOTICE_VERSION,
   type JoinClaimResponse,
   type JoinLookupResponse,
 } from "../../packages/shared/src/guardian-invite-schema";
@@ -50,6 +57,16 @@ const router = Router();
 
 /** The anonymous lookup bucket, seeded by 20261206000000 (60 an hour per IP). */
 const JOIN_LOOKUP_BUCKET = "guardian_invite_lookup_ip";
+
+const limitInviteLookup = anonymousBucketRateLimit(
+  JOIN_LOOKUP_BUCKET,
+  "join_lookup",
+);
+/** A program's code has its own bucket, seeded by 20261230000000 (300 an hour per IP). */
+const limitProgramLookup = anonymousBucketRateLimit(
+  "program_code_lookup_ip",
+  "join_lookup",
+);
 
 function failure(
   res: Response,
@@ -72,9 +89,23 @@ function failure(
  */
 router.post(
   "/lookup",
-  anonymousBucketRateLimit(JOIN_LOOKUP_BUCKET, "join_lookup"),
+  (req: Request, res: Response, next: NextFunction) =>
+    joinProgramRequestSchema.safeParse(req.body).success
+      ? limitProgramLookup(req, res, next)
+      : limitInviteLookup(req, res, next),
   async (req: Request, res: Response) => {
     const requestId = req.requestId;
+    const program = joinProgramRequestSchema.safeParse(req.body);
+    if (program.success) {
+      try {
+        const body: JoinLookupResponse = {
+          data: await lookupProgram(program.data.token),
+        };
+        return res.json(body);
+      } catch (err: unknown) {
+        return failure(res, "lookup", err, requestId);
+      }
+    }
     const parsed = joinTokenRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       // A malformed token is not distinguishable from an unknown one.
@@ -132,6 +163,35 @@ router.post(
   async (req: Request, res: Response) => {
     const requestId = req.requestId;
     const studentId = req.user!.id;
+    const program = joinProgramRequestSchema.safeParse(req.body);
+    if (program.success) {
+      const { token: code, noticeVersion } = program.data;
+      if (noticeVersion !== PROGRAM_JOIN_NOTICE_VERSION) {
+        return res.status(400).json({
+          error: {
+            code: "PROGRAM_NOTICE_OUTDATED",
+            message: "Reload this page, then try again.",
+          },
+          requestId,
+        });
+      }
+      try {
+        const outcome = await claimProgramSeat({
+          code,
+          studentProfileId: studentId,
+          noticeVersion,
+          ...(requestId ? { requestId } : {}),
+        });
+        logger.info("JOIN", "claim", "Program code answered", {
+          outcome,
+          requestId,
+        });
+        const body: JoinClaimResponse = { data: { outcome } };
+        return res.json(body);
+      } catch (err: unknown) {
+        return failure(res, "claim", err, requestId);
+      }
+    }
     const parsed = joinTokenRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       const body: JoinClaimResponse = { data: { outcome: "not_found" } };
