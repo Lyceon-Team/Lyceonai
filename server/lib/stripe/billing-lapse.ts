@@ -408,6 +408,9 @@ async function sendProgramSeatNotices(
     eventType: "program_seat_parent",
     now,
   });
+  if (student.selectFailed || parent.selectFailed) {
+    throw new Error("billing lapse: program notice queue read failed");
+  }
   return {
     sent: student.sent + parent.sent,
     failed: student.failed + parent.failed,

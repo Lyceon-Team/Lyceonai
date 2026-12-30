@@ -261,7 +261,9 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       await seat();
       await endsAt(inDays(7));
       resend.down = true;
-      await runJob();
+      expect(await runJob()).toMatchObject({
+        programSeatNotices: { sent: 0, failed: 2 },
+      });
       expect(await notices()).toEqual(
         allFour("7").map((n) => n.replace("email sent", "email queued")),
       );
@@ -356,6 +358,24 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       } finally {
         await pg.query(
           `ALTER FUNCTION public.away(uuid, text, uuid) RENAME TO emit_program_notices`,
+        );
+      }
+      expect(await runJob()).toMatchObject({ ok: true, errors: 0 });
+      expect(await notices()).toEqual(allFour("7"));
+    });
+
+    it("a queue that cannot be read is a failed run, and the next run sends", async () => {
+      await seat();
+      await endsAt(inDays(7));
+      const args = "(timestamptz, integer, integer, uuid, text)";
+      await pg.query(
+        `ALTER FUNCTION public.notification_dispatch_queue${args} RENAME TO away`,
+      );
+      try {
+        expect(await runJob()).toMatchObject({ ok: false, errors: 1 });
+      } finally {
+        await pg.query(
+          `ALTER FUNCTION public.away${args} RENAME TO notification_dispatch_queue`,
         );
       }
       expect(await runJob()).toMatchObject({ ok: true, errors: 0 });
