@@ -973,10 +973,15 @@ router.get(
     try {
       program = await readStudentProgram(subject.studentId);
     } catch (readError: unknown) {
-      logger.error("STUDENT_RESOURCES", "links_read", "Failed to read program", {
-        requestId,
-        reason: readError instanceof Error ? readError.message : "unknown",
-      });
+      logger.error(
+        "STUDENT_RESOURCES",
+        "links_read",
+        "Failed to read program",
+        {
+          requestId,
+          reason: readError instanceof Error ? readError.message : "unknown",
+        },
+      );
       return res
         .status(500)
         .json({ error: "Internal server error", requestId });
@@ -1332,8 +1337,8 @@ router.delete(
  * plain English: the student leaves, or their program's staff end the place. Expected outcome:
  * staff access and the access the seat gave both stop at once; the account and the work stay;
  * the student and linked parents are told. A linked parent, other staff and a stranger all get
- * the same 404, and so does a second attempt. `leave_program_seat` checks who is asking again
- * and records them.
+ * the same 404, and so does a second attempt. `leave_program_seat` is the one place that decides
+ * who may end the seat (hence no role test here), and it records who did.
  */
 router.delete(
   `/:studentId${STUDENT_LINK_PATHS.program}`,
@@ -1343,7 +1348,6 @@ router.delete(
     const requestId = req.requestId;
     const subject = requireSubject(req, res);
     if (!subject || !req.user) return;
-    if (subject.via !== "self") return sendNotFound(res, requestId);
 
     let ended: boolean;
     try {

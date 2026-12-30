@@ -46,7 +46,9 @@ function noticeEmail(
       '<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5;color:#111">',
       ...parts.lines.map((line) => `<p>${escapeHtml(line)}</p>`),
       ...(url
-        ? [`<p><a href="${escapeHtml(url)}">${escapeHtml(parts.link.label)}</a></p>`]
+        ? [
+            `<p><a href="${escapeHtml(url)}">${escapeHtml(parts.link.label)}</a></p>`,
+          ]
         : []),
       "</body></html>",
     ].join(""),

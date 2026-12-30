@@ -145,16 +145,19 @@ describe("/join/:code", () => {
     "birth_date_missing",
     "other_program",
     "full",
-  ] as const)("a claim refused as %s says so and stays put", async (outcome) => {
-    signInAsStudent();
-    claim.outcome = outcome;
-    const { history } = mountApp(Router, `/join/${CODE}`);
-    fireEvent.click(await screen.findByTestId("join-claim"));
-    expect(await screen.findByTestId(`join-${outcome}`)).toBeTruthy();
-    expect(screen.getByText(JOIN_STATE_MESSAGE[outcome])).toBeTruthy();
-    expect(history.at(-1)).toBe(`/join/${CODE}`);
-    expect(auth.refreshUser).not.toHaveBeenCalled();
-  });
+  ] as const)(
+    "a claim refused as %s says so and stays put",
+    async (outcome) => {
+      signInAsStudent();
+      claim.outcome = outcome;
+      const { history } = mountApp(Router, `/join/${CODE}`);
+      fireEvent.click(await screen.findByTestId("join-claim"));
+      expect(await screen.findByTestId(`join-${outcome}`)).toBeTruthy();
+      expect(screen.getByText(JOIN_STATE_MESSAGE[outcome])).toBeTruthy();
+      expect(history.at(-1)).toBe(`/join/${CODE}`);
+      expect(auth.refreshUser).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(["not_started", "ended", "program_not_found"] as const)(
     "a code that is %s gets its own line, with nothing to press",

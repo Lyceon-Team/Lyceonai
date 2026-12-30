@@ -187,7 +187,10 @@ export async function sendQueued(down = false): Promise<EmailSendInput[]> {
         return { ok: false, error: { kind: "network", message: "down" } };
       }
       sent.push(mail);
-      return { ok: true, value: { providerMessageId: `re_${mail.idempotencyKey}` } };
+      return {
+        ok: true,
+        value: { providerMessageId: `re_${mail.idempotencyKey}` },
+      };
     },
   });
   return sent.sort((a, b) => a.to.localeCompare(b.to));

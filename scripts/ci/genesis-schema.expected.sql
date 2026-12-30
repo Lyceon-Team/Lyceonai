@@ -11854,7 +11854,9 @@ DECLARE
 BEGIN
   -- The lock joining takes, so the seat checked is the seat ended.
   PERFORM 1 FROM public.profiles WHERE id = p_student_id FOR NO KEY UPDATE;
-  IF p_actor_id IS DISTINCT FROM p_student_id THEN
+  -- A linked parent answers 'allow', also when they are staff too, and may not end a seat.
+  IF p_actor_id IS DISTINCT FROM p_student_id
+     AND public.guardian_view_decision(p_actor_id, p_student_id) <> 'allow_program' THEN
     RETURN NULL;
   END IF;
   UPDATE public.program_members SET status = 'ended', ended_at = now()

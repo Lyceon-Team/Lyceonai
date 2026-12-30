@@ -44,7 +44,13 @@ vi.mock("../../apps/api/src/lib/supabase-server", () => ({
   },
 }));
 
-type Mail = { to: string; from: string; subject: string; text: string; key: string };
+type Mail = {
+  to: string;
+  from: string;
+  subject: string;
+  text: string;
+  key: string;
+};
 const resend = { down: false, sent: [] as Mail[] };
 
 const NOON = new Date();
@@ -54,9 +60,10 @@ const inDays = (days: number): Date => new Date(NOON.getTime() + days * DAY_MS);
 const chicagoDay = (at: Date): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(at);
 const longDate = (day: string): string =>
-  new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
 
 async function runJob(now = NOON, siteUrl = "https://lyceon.test") {
   const { runBillingLapseJob } =
@@ -196,7 +203,9 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       await endsAt(inDays(0));
       expect(await runJob()).toMatchObject({ ok: true, programSeatsEnded: 1 });
       expect(await runJob()).toMatchObject({ ok: true, programSeatsEnded: 0 });
-      expect(await notices()).toEqual([...seen, "ended"].flatMap(allFour).sort());
+      expect(await notices()).toEqual(
+        [...seen, "ended"].flatMap(allFour).sort(),
+      );
       expect(resend.sent).toHaveLength(8);
       expect(new Set(resend.sent.map((m) => m.key)).size).toBe(8);
     });
@@ -219,10 +228,12 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       await endsAt(r.rows[0].at);
       await runJob();
       const day = longDate(last.toISOString().slice(0, 10));
-      const [toParent, toStudent] = [PARENT, STUDENT].map(
-        (id) => resend.sent.find((m) => m.to === emailOf(id))!,
+      const [toParent, toStudent] = [PARENT, STUDENT].map((id) =>
+        resend.sent.find((m) => m.to === emailOf(id))!,
       );
-      expect(toStudent!.subject).toBe(`Your place in ${PROGRAM_NAME} ends soon`);
+      expect(toStudent!.subject).toBe(
+        `Your place in ${PROGRAM_NAME} ends soon`,
+      );
       expect(toStudent!.text).toContain(`Your last day is ${day}.`);
       expect(toStudent!.text).toContain("Your account and your work stay.");
       expect(toStudent!.text).toContain("ask your program");
@@ -270,7 +281,8 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       await endsAt(inDays(0));
       await runJob();
       expect(await notices()).toEqual(allFour("ended"));
-      const byTo = (id: string) => resend.sent.find((m) => m.to === emailOf(id));
+      const byTo = (id: string) =>
+        resend.sent.find((m) => m.to === emailOf(id));
       expect(byTo(STUDENT)!.text).toContain("Your own plan continues.");
       expect(byTo(PARENT)!.text).toContain("Their own plan continues.");
     });
@@ -328,9 +340,9 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       ]);
       await claim(STUDENT_TWO);
       await endSeat();
-      expect((await notices()).filter((n) => n.includes("student two"))).toEqual(
-        [],
-      );
+      expect(
+        (await notices()).filter((n) => n.includes("student two")),
+      ).toEqual([]);
     });
 
     it("counts a failure and still runs the rest of the job", async () => {
@@ -388,8 +400,15 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
           "psql",
           [
             ...["name=Owner made", `code=${code}`, "seat_limit=5"],
-            ...["starts_at=2027-01-04", "ends_at=2027-06-05 23:59 America/Chicago"],
-            ...["lisa_enabled=true", `staff_emails=${emailOf(PARENT)}`, ...extra],
+            ...[
+              "starts_at=2027-01-04",
+              "ends_at=2027-06-05 23:59 America/Chicago",
+            ],
+            ...[
+              "lisa_enabled=true",
+              `staff_emails=${emailOf(PARENT)}`,
+              ...extra,
+            ],
           ]
             .flatMap((v) => ["-v", v])
             .concat(["-f", "scripts/ops/program-create.sql"]),
@@ -400,12 +419,15 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
         );
       const shown = (out: string): string | undefined => {
         const rows = out.split("\n").filter((l) => l.includes("|"));
-        const cells = (l: string): string[] => l.split("|").map((c) => c.trim());
+        const cells = (l: string): string[] =>
+          l.split("|").map((c) => c.trim());
         const at = cells(rows[0] ?? "").indexOf("parent_emails_enabled");
         return cells(rows[1] ?? "")[at];
       };
       expect(shown(create("QQQ222", []))).toBe("t");
-      expect(shown(create("QQQ333", ["parent_emails_enabled=false"]))).toBe("f");
+      expect(shown(create("QQQ333", ["parent_emails_enabled=false"]))).toBe(
+        "f",
+      );
     });
   });
 });

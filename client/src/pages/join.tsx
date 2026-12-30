@@ -191,9 +191,7 @@ export default function JoinPage({
       <div className="flex flex-col gap-4" data-testid="join-signed-out">
         <BareCardHeader
           title={
-            isProgram
-              ? `Join ${who} on Lyceon`
-              : `${who} invited you to Lyceon`
+            isProgram ? `Join ${who} on Lyceon` : `${who} invited you to Lyceon`
           }
         />
         <p

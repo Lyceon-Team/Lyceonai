@@ -20,7 +20,8 @@
 --     before a seat ends (called by the daily billing-lapse job; not while the student's own plan
 --     runs) and once when it has ended. programs.parent_emails_enabled = false keeps a parent's
 --     seat-ending notices in the app only.
---   * leave_program_seat ends one seat: the student's own. It records who did it.
+--   * leave_program_seat ends one seat: the student's own, or one of their students' by program
+--     staff. It records who did it. A linked parent may not.
 --   * The trigger on program_members writes the "ended" notice however a seat ends: the daily job,
 --     the owner's file, the student leaving, staff, or joining the next program.
 --
@@ -328,7 +329,9 @@ DECLARE
 BEGIN
   -- The lock joining takes, so the seat checked is the seat ended.
   PERFORM 1 FROM public.profiles WHERE id = p_student_id FOR NO KEY UPDATE;
-  IF p_actor_id IS DISTINCT FROM p_student_id THEN
+  -- A linked parent answers 'allow', also when they are staff too, and may not end a seat.
+  IF p_actor_id IS DISTINCT FROM p_student_id
+     AND public.guardian_view_decision(p_actor_id, p_student_id) <> 'allow_program' THEN
     RETURN NULL;
   END IF;
   UPDATE public.program_members SET status = 'ended', ended_at = now()

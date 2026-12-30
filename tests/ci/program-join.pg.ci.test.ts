@@ -30,7 +30,11 @@ import {
   joinLookupResponseSchema,
   PROGRAM_JOIN_NOTICE_VERSION,
 } from "../../packages/shared/src/guardian-invite-schema";
-import { makePgSupabase, PG_AVAILABLE, pgConnConfig } from "../helpers/pg-supabase";
+import {
+  makePgSupabase,
+  PG_AVAILABLE,
+  pgConnConfig,
+} from "../helpers/pg-supabase";
 import {
   addStaff,
   appFor,
@@ -235,7 +239,13 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
     });
 
     it.each([
-      ["a code nobody has", async () => undefined, STUDENT, "QQQ222", "not_found"],
+      [
+        "a code nobody has",
+        async () => undefined,
+        STUDENT,
+        "QQQ222",
+        "not_found",
+      ],
       [
         "a program that has not started (G-8)",
         () => setProgram("starts_at = now() + interval '1 hour'"),
@@ -287,17 +297,19 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
     });
 
     it("refuses a parent-type account", async () => {
-      await pg.query(`UPDATE public.profiles SET role = 'guardian' WHERE id = $1`, [
-        STUDENT_THREE,
-      ]);
+      await pg.query(
+        `UPDATE public.profiles SET role = 'guardian' WHERE id = $1`,
+        [STUDENT_THREE],
+      );
       try {
         await expect(claimSeat(STUDENT_THREE)).rejects.toMatchObject({
           code: "LY006",
         });
       } finally {
-        await pg.query(`UPDATE public.profiles SET role = 'student' WHERE id = $1`, [
-          STUDENT_THREE,
-        ]);
+        await pg.query(
+          `UPDATE public.profiles SET role = 'student' WHERE id = $1`,
+          [STUDENT_THREE],
+        );
       }
     });
 
@@ -339,7 +351,9 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
       expect(await lookup("QQQ222")).toEqual({ state: "program_not_found" });
       await setProgram("starts_at = now() + interval '1 hour'");
       expect(await lookup(CODE)).toEqual({ state: "not_started" });
-      await setProgram("starts_at = now() - interval '2 hours', ends_at = now()");
+      await setProgram(
+        "starts_at = now() - interval '2 hours', ends_at = now()",
+      );
       expect(await lookup(CODE)).toEqual({ state: "ended" });
       expect(await seats()).toEqual([]);
     });
@@ -417,7 +431,10 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
       recipient,
       channel,
       status: channel === "in_app" ? "delivered" : "queued",
-      payload: { student_display_name: "Ana Lopez", program_name: PROGRAM_NAME },
+      payload: {
+        student_display_name: "Ana Lopez",
+        program_name: PROGRAM_NAME,
+      },
     });
 
     it("tells every actively linked parent once, in the app and by email, and nobody else", async () => {
@@ -451,7 +468,9 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
         fromCategory: "guardian",
       });
       expect(mail!.text).toContain("Staff in the program can see");
-      expect(mail!.text).toContain("Ana Lopez can leave at any time in Settings.");
+      expect(mail!.text).toContain(
+        "Ana Lopez can leave at any time in Settings.",
+      );
       expect(await sendQueued()).toEqual([]);
     });
 
@@ -469,7 +488,7 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
     });
   });
 
-  describe("P2-5: leaving", () => {
+  describe("P2-5 and P2-8: leaving, and staff ending a seat", () => {
     async function students(
       method: "get" | "delete",
       caller: string | null,
@@ -545,6 +564,16 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
       expect([...dispatched.eventIds].sort()).toEqual(
         ended.rows.map((r) => r.event_id),
       );
+    });
+
+    it("staff end their own student's seat, and the record names them", async () => {
+      const { seat_id } = await claimSeat(STUDENT);
+      expect((await end(STAFF)).status).toBe(200);
+      expect(await seats()).toMatchObject([{ status: "ended" }]);
+      expect(await audits("program_seat_ended")).toMatchObject([
+        { actor: STAFF, target: STUDENT, changes: { seat_id } },
+      ]);
+      expect((await end(STAFF)).status).toBe(404);
     });
 
     it("nobody else can: other staff, a stranger, a linked parent, a parent who is also staff, signed out", async () => {
