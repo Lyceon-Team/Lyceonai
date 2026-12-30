@@ -27,6 +27,7 @@ import {
 // schema, whose `*_SECRET` names would land in the client bundle — see StudentLinkCodePanel).
 import {
   studentLinkRevokeUrl,
+  studentProgramUrl,
   type StudentGuardianLinkView,
 } from "../../../../packages/shared/src/student-resources";
 // The query (key + read) is shared with the calendar's guardian line (owner brief 2026-10-13).
@@ -47,6 +48,10 @@ function guardianLabel(link: StudentGuardianLinkView): string {
  * and test ids are unchanged. Settings passes `summary` (the OQ-38 sentence) and drops the empty
  * hint, whose "above" points at a code that sits below the status box there; with no link the
  * heading is the prototype's "No guardian linked".
+ *
+ * 2026-12-30 (SCL-292; Program_View_Plan.md P2-5): the same list read names the student's program,
+ * whose staff also see their progress, so its row and "Leave program" are here, behind the same
+ * kind of confirmation. Drawn only when the server names one.
  */
 export function StudentGuardiansPanel({
   studentId,
@@ -60,6 +65,9 @@ export function StudentGuardiansPanel({
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<StudentGuardianLinkView | null>(null);
   const [removedName, setRemovedName] = useState<string | null>(null);
+
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [leftProgram, setLeftProgram] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: studentGuardianLinksQueryKey(studentId),
@@ -95,6 +103,28 @@ export function StudentGuardiansPanel({
       void queryClient.invalidateQueries({
         queryKey: studentGuardianLinksQueryKey(studentId),
       });
+    },
+  });
+
+  const program = data?.program;
+  const leave = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await csrfFetch(studentProgramUrl(studentId), {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok)
+        throw await parseApiErrorFromResponse(
+          res,
+          "Could not leave this program",
+        );
+      return name;
+    },
+    onSuccess: (name) => setLeftProgram(name),
+    onSettled: () => {
+      setConfirmLeave(false);
+      // The place also gave access, so everything read under it is stale.
+      void queryClient.invalidateQueries();
     },
   });
 
@@ -193,6 +223,86 @@ export function StudentGuardiansPanel({
           ))}
         </ul>
       )}
+
+      {leave.error && (
+        <p
+          className="m-0 text-lyc-body text-lyc-danger"
+          role="alert"
+          data-testid="student-program-leave-error"
+        >
+          {toUserFacingMessage(leave.error).message}
+        </p>
+      )}
+
+      {leftProgram && (
+        <p
+          className="m-0 text-lyc-body text-lyc-ink"
+          role="status"
+          data-testid="student-program-left"
+        >
+          You left {leftProgram}. Its staff can no longer see your progress.
+        </p>
+      )}
+
+      {program && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-lyc-rule pt-4"
+          data-testid="student-program"
+        >
+          <div>
+            <p className="m-0 text-[17px] font-semibold text-lyc-ink">
+              {program.name}
+            </p>
+            <p className="m-0 text-lyc-meta-lg text-lyc-muted">
+              Your program. Its staff can see your progress.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="lyc-outline"
+            data-testid="student-program-leave"
+            disabled={leave.isPending}
+            onClick={() => {
+              setLeftProgram(null);
+              setConfirmLeave(true);
+            }}
+          >
+            Leave program
+          </Button>
+        </div>
+      )}
+
+      <Modal
+        open={confirmLeave && program !== undefined}
+        onOpenChange={setConfirmLeave}
+        title={`Leave ${program?.name ?? "this program"}?`}
+        description="Its staff will immediately stop seeing your progress, and any access the program gives you ends. Your account and your work stay. You can join again with the program's code."
+        data-testid="student-program-leave-dialog"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="lyc-primary"
+              data-testid="student-program-leave-confirm"
+              disabled={leave.isPending}
+              onClick={() => {
+                if (program) leave.mutate(program.name);
+              }}
+            >
+              {leave.isPending ? "Leaving..." : "Leave program"}
+            </Button>
+            <ModalClose asChild>
+              <Button
+                type="button"
+                variant="lyc-quiet"
+                data-testid="student-program-leave-cancel"
+              >
+                Stay in program
+              </Button>
+            </ModalClose>
+          </>
+        }
+      />
 
       {/* §36.3: "Remove guardian → confirmation". Never one click. */}
       <Modal

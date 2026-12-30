@@ -107,6 +107,8 @@ export const STUDENT_LINK_PATHS = {
    * student's own device (share sheet, clipboard or mail app).
    */
   linkCodeShared: "/link-code/shared",
+  /** SCL-292 — the student leaves their program, or its staff end the place. */
+  program: "/program",
 } as const;
 
 /** One active guardian link as the student sees it. Display name and dates only. */
@@ -130,11 +132,18 @@ export const studentGuardianLinksViewSchema = z.object({
    * else; a link list alone ignores the entitlement half.
    */
   guardian_notified: z.boolean(),
+  /** The program the student is in now (SCL-292; Program_View_Plan.md P2-5). Absent when none. */
+  program: z.object({ name: z.string() }).optional(),
 });
 
 /** Full client-side path for the student's active links, e.g. `/api/students/<id>/links`. */
 export function studentLinksUrl(studentId: string): string {
   return `${STUDENT_RESOURCE_MOUNT}/${encodeURIComponent(studentId)}/links`;
+}
+
+/** Full client-side path for the student's place in a program, e.g. `/api/students/<id>/program`. */
+export function studentProgramUrl(studentId: string): string {
+  return `${STUDENT_RESOURCE_MOUNT}/${encodeURIComponent(studentId)}/program`;
 }
 
 /** Full client-side path for inviting a guardian by email, e.g. `/api/students/<id>/link-code/invite`. */

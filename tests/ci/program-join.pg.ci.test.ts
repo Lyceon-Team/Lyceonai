@@ -18,7 +18,13 @@ import {
 } from "vitest";
 import { Client } from "pg";
 import type { NextFunction, Request, Response } from "express";
+import express from "express";
 import request from "supertest";
+import {
+  studentGuardianLinksViewSchema,
+  studentLinksUrl,
+  studentProgramUrl,
+} from "../../packages/shared/src/student-resources";
 import {
   joinClaimResponseSchema,
   joinLookupResponseSchema,
@@ -26,6 +32,7 @@ import {
 } from "../../packages/shared/src/guardian-invite-schema";
 import { makePgSupabase, PG_AVAILABLE, pgConnConfig } from "../helpers/pg-supabase";
 import {
+  addStaff,
   appFor,
   CODE,
   emailOf,
@@ -34,6 +41,7 @@ import {
   NO_BIRTH_DATE,
   OTHER_CODE,
   OTHER_PROGRAM,
+  OTHER_STAFF,
   PARENT,
   PARENT_TWO,
   PROGRAM,
@@ -41,6 +49,7 @@ import {
   resetPrograms,
   sendQueued,
   setupProgramDb,
+  STAFF,
   STUDENT,
   STUDENT_THREE,
   STUDENT_TWO,
@@ -457,6 +466,129 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
         outcome: "not_found",
       });
       expect(await messages(pg)).toEqual([]);
+    });
+  });
+
+  describe("P2-5: leaving", () => {
+    async function students(
+      method: "get" | "delete",
+      caller: string | null,
+      url: string,
+    ): Promise<request.Response> {
+      const { default: router } =
+        await import("../../server/routes/student-resources");
+      const { requireSupabaseAuth } =
+        await import("../../server/middleware/supabase-auth");
+      const gated = express.Router().use(requireSupabaseAuth, router);
+      return request(appFor(caller, "/api/students", gated))[method](url);
+    }
+    const end = (caller: string | null, student = STUDENT) =>
+      students("delete", caller, studentProgramUrl(student));
+    const decision = async (viewer: string): Promise<string> =>
+      (
+        await pg.query(`SELECT public.guardian_view_decision($1, $2) AS d`, [
+          viewer,
+          STUDENT,
+        ])
+      ).rows[0].d;
+    const program = async (): Promise<unknown> => {
+      const res = await students("get", STUDENT, studentLinksUrl(STUDENT));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return studentGuardianLinksViewSchema.parse(res.body.data).program;
+    };
+
+    beforeEach(async () => {
+      await addStaff(pg, PROGRAM, STAFF);
+      await addStaff(pg, OTHER_PROGRAM, OTHER_STAFF);
+    });
+
+    it("the student sees their program in Settings only while the seat is live", async () => {
+      expect(await program()).toBeUndefined();
+      await claimSeat(STUDENT);
+      expect(await program()).toEqual({ name: PROGRAM_NAME });
+      await setProgram("ends_at = now()");
+      expect(await program()).toBeUndefined();
+    });
+
+    it("the student leaves: staff access and free access both stop, and a second try is a 404", async () => {
+      await linkParent(pg, PARENT, STUDENT);
+      const { seat_id } = await claimSeat(STUDENT);
+      expect(await decision(STAFF)).toBe("allow_program");
+      const res = await end(STUDENT);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.data).toEqual({ status: "ended" });
+
+      expect(await decision(STAFF)).toBe("not_linked");
+      expect(await decision(PARENT)).toBe("student_unentitled");
+      expect(await program()).toBeUndefined();
+      expect(await seats()).toMatchObject([{ status: "ended" }]);
+      const kept = await pg.query(
+        `SELECT deleted_at FROM public.profiles WHERE id = $1`,
+        [STUDENT],
+      );
+      expect(kept.rows).toEqual([{ deleted_at: null }]);
+
+      expect((await end(STUDENT)).status).toBe(404);
+      const record = {
+        actor: STUDENT,
+        target: STUDENT,
+        changes: { program_id: PROGRAM, seat_id },
+        context: { request_id: "req-program" },
+      };
+      expect(await audits("program_seat_ended")).toEqual([record]);
+      // Both people's "ended" emails are sent now, once.
+      expect(dispatched.eventIds).toHaveLength(2);
+      const ended = await pg.query(
+        `SELECT event_id FROM public.notification_events
+          WHERE payload ->> 'stage' = 'ended' ORDER BY event_id`,
+      );
+      expect([...dispatched.eventIds].sort()).toEqual(
+        ended.rows.map((r) => r.event_id),
+      );
+    });
+
+    it("nobody else can: other staff, a stranger, a linked parent, a parent who is also staff, signed out", async () => {
+      await claimSeat(STUDENT);
+      const stranger = await end(PARENT_TWO);
+      expect(stranger.status).toBe(404);
+      await linkParent(pg, PARENT, STUDENT);
+      await linkParent(pg, STAFF, STUDENT);
+      for (const caller of [OTHER_STAFF, PARENT, STAFF, STUDENT_TWO]) {
+        const res = await end(caller);
+        expect([res.status, res.body], caller).toEqual([404, stranger.body]);
+      }
+      expect((await end(null)).status).toBe(401);
+      expect(await seats()).toMatchObject([{ status: "active" }]);
+      expect(await audits("program_seat_ended")).toEqual([]);
+      expect(await messages(pg, "program_seat_student")).toEqual([]);
+    });
+
+    it("the database refuses the same people itself, and only the server may call it", async () => {
+      await claimSeat(STUDENT);
+      await linkParent(pg, PARENT, STUDENT);
+      for (const actor of [OTHER_STAFF, PARENT, PARENT_TWO, STUDENT_TWO]) {
+        const r = await pg.query(
+          `SELECT public.leave_program_seat($1, $2, NULL) AS seat`,
+          [STUDENT, actor],
+        );
+        expect(r.rows[0].seat, actor).toBeNull();
+      }
+      expect(await seats()).toMatchObject([{ status: "active" }]);
+      const r = await pg.query(
+        `SELECT f, r AS role FROM unnest(ARRAY[
+             'public.leave_program_seat(uuid, uuid, text)',
+             'public.emit_program_notices(uuid, text, uuid)',
+             'public.program_seat_ended_notify()']) f,
+           unnest(ARRAY['anon', 'authenticated']) r
+          WHERE has_function_privilege(r, f, 'EXECUTE')`,
+      );
+      expect(r.rows).toEqual([]);
+    });
+
+    it("the student can join again afterwards", async () => {
+      await claimSeat(STUDENT);
+      await end(STUDENT);
+      expect((await claimSeat(STUDENT)).created).toBe(true);
     });
   });
 });

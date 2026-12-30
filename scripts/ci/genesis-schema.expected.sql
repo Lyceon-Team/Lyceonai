@@ -11842,6 +11842,37 @@ COMMENT ON FUNCTION public.landing_rotation_open(p_profile_id uuid, p_now timest
 
 
 --
+-- Name: leave_program_seat(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.leave_program_seat(p_student_id uuid, p_actor_id uuid, p_request_id text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+DECLARE
+  v_seat record;
+BEGIN
+  -- The lock joining takes, so the seat checked is the seat ended.
+  PERFORM 1 FROM public.profiles WHERE id = p_student_id FOR NO KEY UPDATE;
+  IF p_actor_id IS DISTINCT FROM p_student_id THEN
+    RETURN NULL;
+  END IF;
+  UPDATE public.program_members SET status = 'ended', ended_at = now()
+   WHERE profile_id = p_student_id AND member_type = 'student' AND status = 'active'
+  RETURNING id, program_id INTO v_seat;
+  IF v_seat.id IS NULL THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO public.audit_logs (actor_profile_id, target_profile_id, action, changes, context)
+  VALUES (p_actor_id, p_student_id, 'program_seat_ended',
+          jsonb_build_object('program_id', v_seat.program_id, 'seat_id', v_seat.id),
+          jsonb_build_object('request_id', p_request_id));
+  RETURN v_seat.id;
+END;
+$$;
+
+
+--
 -- Name: lifecycle_claim(timestamp with time zone, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -32077,6 +32108,14 @@ GRANT ALL ON FUNCTION public.landing_record_escape(p_show_id uuid, p_profile_id 
 
 REVOKE ALL ON FUNCTION public.landing_rotation_open(p_profile_id uuid, p_now timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.landing_rotation_open(p_profile_id uuid, p_now timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION leave_program_seat(p_student_id uuid, p_actor_id uuid, p_request_id text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.leave_program_seat(p_student_id uuid, p_actor_id uuid, p_request_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.leave_program_seat(p_student_id uuid, p_actor_id uuid, p_request_id text) TO service_role;
 
 
 --

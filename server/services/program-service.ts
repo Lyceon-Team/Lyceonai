@@ -87,3 +87,53 @@ export async function claimProgramSeat(input: {
   }
   return result.outcome === "not_found" ? "program_not_found" : result.outcome;
 }
+
+/** The program this student is in now, by name; null when there is none or it has ended. */
+export async function readStudentProgram(
+  studentId: string,
+): Promise<{ name: string } | null> {
+  const seat = await supabaseServer
+    .from("program_members")
+    .select("program_id")
+    .eq("profile_id", studentId)
+    .eq("member_type", "student")
+    .eq("status", "active")
+    .maybeSingle();
+  if (seat.error) throw failure("read", seat.error);
+  if (!seat.data) return null;
+  // A seat is written only once its program has started, so only the end can have passed.
+  const { data, error } = await supabaseServer
+    .from("programs")
+    .select("name")
+    .eq("id", seat.data.program_id)
+    .gt("ends_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw failure("read", error);
+  return data ? { name: z.string().parse(data.name) } : null;
+}
+
+/**
+ * End this student's seat, for the student or their program's staff; the database decides who may.
+ * Returns false when there is no seat this person can end.
+ */
+export async function endProgramSeat(input: {
+  studentId: string;
+  actorId: string;
+  requestId?: string;
+}): Promise<boolean> {
+  const { data, error } = await supabaseServer.rpc("leave_program_seat", {
+    p_student_id: input.studentId,
+    p_actor_id: input.actorId,
+    p_request_id: input.requestId ?? null,
+  });
+  if (error) throw failure("leave", error);
+  const seatId = z.string().uuid().nullable().parse(data);
+  if (seatId === null) return false;
+  // Queued by the seat trigger in the same transaction; delivered now.
+  for (const type of ["program_seat_student", "program_seat_parent"] as const) {
+    await dispatchQueuedMessages({
+      eventId: notificationEventId(type, `${seatId}:ended`),
+    });
+  }
+  return true;
+}
