@@ -498,6 +498,32 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
     });
   });
 
+  describe("P2-9: refusing a purchase for a student with a seat", () => {
+    it("says the student has access, never that they have a subscription", async () => {
+      const { evaluateSubjectPurchaseEligibility } =
+        await import("../../server/lib/stripe/purchase-eligibility");
+      expect(await evaluateSubjectPurchaseEligibility(STUDENT)).toEqual({
+        ok: true,
+      });
+      await claimSeat(STUDENT);
+      expect(await evaluateSubjectPurchaseEligibility(STUDENT)).toEqual({
+        ok: false,
+        code: "STUDENT_ALREADY_FUNDED",
+        reason: "This student already has access.",
+      });
+
+      const { guardianInviteAlreadyFundedEmail } =
+        await import("../../server/lib/notifications/templates/guardian-invite-charge");
+      const { html, text } = guardianInviteAlreadyFundedEmail();
+      for (const body of [html, text]) {
+        expect(body).toContain(
+          "Your teen already has access, so we did not charge the card you saved.",
+        );
+        expect(body).not.toMatch(/subscription/i);
+      }
+    });
+  });
+
   describe("P2-5 and P2-8: leaving, and staff ending a seat", () => {
     async function students(
       method: "get" | "delete",

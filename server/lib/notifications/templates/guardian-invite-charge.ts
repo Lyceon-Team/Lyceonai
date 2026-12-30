@@ -74,23 +74,24 @@ export function guardianInviteChargeFailedEmail(input: {
   });
 }
 
-/** The teen was already covered by a subscription, so the saved card was not charged. */
+/** The teen already had access (a subscription or a program seat), so the saved card was not
+ *  charged. Wording: Program_View_Plan.md P2-9 (Karl, 2026-12-30). */
 export function guardianInviteAlreadyFundedEmail(): EmailRender {
   const subject = "Your teen joined. No charge was needed.";
   const lines = [
     "Your teen joined Lyceon through your invite, and you're now connected.",
     "",
-    "Your teen already has Pro through an existing subscription, so we did not charge the card you saved. Nothing else is needed.",
+    "Your teen already has access, so we did not charge the card you saved. Nothing else is needed.",
   ];
   return emailRender({
     subject,
     preview:
-      "Your teen already has Pro, so the card you saved was not charged.",
+      "Your teen already has access, so the card you saved was not charged.",
     fromCategory: "general",
     html: [
       OPEN,
       "<p>Your teen joined Lyceon through your invite, and you&rsquo;re now connected.</p>",
-      "<p>Your teen already has Pro through an existing subscription, so we did not charge the card you saved. Nothing else is needed.</p>",
+      "<p>Your teen already has access, so we did not charge the card you saved. Nothing else is needed.</p>",
       CLOSE,
     ].join(""),
     text: lines.join("\n"),
