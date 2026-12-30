@@ -59,7 +59,7 @@ import { z } from "zod";
  * records, likewise without recipients. Their payload is `{ state: "pending" | "sent" |
  * "resolved", sent_at?, resolved_at? }`; Resend sends the emails.
  *
- * `program_joined` joined on 2026-12-30 (SCL-292, Program_View_Plan.md P2-4; 20261230000000): a
+ * `program_joined` joined on 2026-12-30 (SCL-293, Program_View_Plan.md P2-4; 20261230000000): a
  * linked parent is told that their student joined a program, once per seat.
  * `program_seat_student` and `program_seat_parent` (P2-6, same day): a place is ending in 14, 7 or
  * 2 days, or has ended. Two types because their email categories differ.
@@ -546,7 +546,7 @@ export type EmailGateGuardianPausedPayload = z.infer<
   typeof emailGateGuardianPausedPayloadSchema
 >;
 
-// ── Programs (SCL-292; Program_View_Plan.md P2-4) ──────────────────────────
+// ── Programs (SCL-293; Program_View_Plan.md P2-4) ──────────────────────────
 
 /** Names only: never the code, a score, or anything about the program's staff. */
 export const programJoinedPayloadSchema = z

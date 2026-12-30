@@ -473,7 +473,8 @@ router.get(
  * [2026-10-09]: 14:00 UTC (`0 14 * * *`) = 09:00 CDT / 08:00 CST — after quiet hours end, so it
  * is also what delivers the emails quiet hours postponed to 08:00 Chicago (their `not_before`
  * has passed by then), and it is the ONE retry path for every type but `qotd_daily` (the 17:00
- * QOTD run dispatches only its own type). A retried email whose event has expired is dropped.
+ * QOTD run dispatches only its own type) and the two program seat notices, which the billing-lapse
+ * job also sends (SCL-293). A retried email whose event has expired is dropped.
  *
  * REVIEW ASK (Karl, 2026-10-20) | @implemented [2026-10-20]: the review ask's one follow-up
  * email rule runs here first (review-ask-email-job.ts), inside an existing daily pass rather

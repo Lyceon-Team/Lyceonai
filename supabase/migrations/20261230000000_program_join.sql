@@ -3,7 +3,7 @@
 --
 -- Joining and leaving a program, and telling the people a seat concerns.
 --
--- @spec [Doc-01_V8 §16, §35, §38.3; SCL-292; docs/plans/Program_View_Plan.md Step 2;
+-- @spec [Doc-01_V8 §16, §35, §38.3; SCL-293; docs/plans/Program_View_Plan.md Step 2;
 --        contracts/notifications.contract.md §2, §5, §8, §15; Karl, 2026-12-24, 2026-12-27 and
 --        2026-12-30] | @implemented [2026-12-30]
 --

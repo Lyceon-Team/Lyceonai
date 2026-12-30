@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * @spec [SCL-292; docs/plans/Program_View_Plan.md P2-5 (the program row and "Leave program" in
+ * @spec [SCL-293; docs/plans/Program_View_Plan.md P2-5 (the program row and "Leave program" in
  *        Settings); DESIGN.md §5] | @implemented [2026-12-30]
  *
  * plain English: the program row is drawn only when the server names a program, leaving asks

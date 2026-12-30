@@ -30,7 +30,7 @@ MIG3="supabase/migrations/20261128000000_email_gate_milestone_window.sql"
 # Added 2026-11-21 (post-ALPHA brief item 4, SCL-281): 20261205000000 defines
 # email_gate_pause_profiles, the silent bulk pause; G76-G87 aim at MIG4.
 MIG4="supabase/migrations/20261205000000_email_gate_pause_profiles.sql"
-# Re-pointed 2026-12-30 (SCL-292, program notices): 20261230000000 LAST defines email_category, so
+# Re-pointed 2026-12-30 (SCL-293, program notices): 20261230000000 LAST defines email_category, so
 # G01 and G02 aim at MIG5.
 MIG5="supabase/migrations/20261230000000_program_join.sql"
 TEMPLATES="server/lib/notifications/templates/email-gate.ts"

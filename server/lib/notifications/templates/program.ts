@@ -1,7 +1,7 @@
 /**
  * The program notices: a student joined, a place is ending, a place has ended.
  *
- * @spec [SCL-292; docs/plans/Program_View_Plan.md P2-4, P2-6; contracts/notifications.contract.md
+ * @spec [SCL-293; docs/plans/Program_View_Plan.md P2-4, P2-6; contracts/notifications.contract.md
  *        §2.3, §8] | @implemented [2026-12-30]
  *
  * plain English: names and dates only. No score, no code, no price and no payment link. Every

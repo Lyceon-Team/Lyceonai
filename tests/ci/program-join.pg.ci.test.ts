@@ -1,7 +1,7 @@
 /**
  * Joining and leaving a program, on real PostgreSQL.
  *
- * @spec [SCL-292 IS 2, 3 and 7; Doc-01_V8 §35; docs/plans/Program_View_Plan.md P2-1 to P2-5 and
+ * @spec [SCL-293 IS 1 to 5; Doc-01_V8 §35; docs/plans/Program_View_Plan.md P2-1 to P2-5 and
  *        P2-8; Karl, 2026-12-24, 2026-12-27 and 2026-12-30] | @implemented [2026-12-30]
  *
  * plain English: the whole migration pipeline and the real routes over it. Only the database

@@ -208,7 +208,7 @@ export function renderInApp(
           )
         : err("email_gate_guardian_paused payload does not match its schema");
     }
-    // Programs (SCL-292).
+    // Programs (SCL-293).
     case "program_joined": {
       const parsed = programJoinedPayloadSchema.safeParse(payload);
       return parsed.success

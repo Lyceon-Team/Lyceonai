@@ -16,7 +16,7 @@
  *     Joining refreshes the user first, so an under-13 student's guardian requirement is
  *     already met when the dashboard loads.
  *   * Signed in as anything else: told the invite is for a student account.
- *   * A program's code (SCL-292; Program_View_Plan.md P2-1, P2-3) takes the same steps: the
+ *   * A program's code (SCL-293; Program_View_Plan.md P2-1, P2-3) takes the same steps: the
  *     program's name, the notice of what its staff will see, then Join.
  * The server decides every outcome; the page only shows it. Not behind RequireRole, so an
  * under-13 student with no guardian link reaches it (ruling 4).
@@ -30,7 +30,7 @@ import { BareCardHeader } from "@/components/layout/BareCardShell";
 import { Notice } from "@/components/student-ui/Notice";
 import { useSupabaseAuth } from "@/contexts/SupabaseAuthContext";
 import { csrfFetch } from "@/lib/csrf";
-import { parseApiErrorFromResponse } from "@/lib/api-error";
+import { HttpApiError, parseApiErrorFromResponse } from "@/lib/api-error";
 import { authEntryPath } from "@lyceon/shared/auth-entry";
 import { isProfileGateSatisfied } from "@lyceon/shared/profile-completion";
 import { onboardingPathWithReturn } from "@lyceon/shared/return-path";
@@ -260,7 +260,12 @@ export default function JoinPage({
         <Notice
           tone="danger"
           title="Something went wrong"
-          message="Please try again."
+          message={
+            claim.error instanceof HttpApiError &&
+            claim.error.code === "PROGRAM_NOTICE_OUTDATED"
+              ? "Reload this page, then try again."
+              : "Please try again."
+          }
           data-testid="join-claim-error"
         />
       )}

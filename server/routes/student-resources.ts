@@ -968,7 +968,7 @@ router.get(
       guardianNotified = Array.isArray(recipients) && recipients.length > 0;
     }
 
-    // SCL-292 (Program_View_Plan.md P2-5): the program row in Settings.
+    // SCL-293 (Program_View_Plan.md P2-5): the program row in Settings.
     let program: Awaited<ReturnType<typeof readStudentProgram>>;
     try {
       program = await readStudentProgram(subject.studentId);
@@ -1330,7 +1330,7 @@ router.delete(
 /**
  * DELETE /api/students/:studentId/program — end the student's place in their program.
  *
- * @spec [SCL-292; Doc-01_V8 §35, §36.3; docs/plans/Program_View_Plan.md P2-5, P2-8; Karl,
+ * @spec [SCL-293; Doc-01_V8 §35, §36.3; docs/plans/Program_View_Plan.md P2-5, P2-8; Karl,
  *        2026-12-30 ("staff can end a seat … never a parent. Record who")]
  *        | @implemented [2026-12-30]
  *

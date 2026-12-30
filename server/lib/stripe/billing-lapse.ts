@@ -363,7 +363,7 @@ async function endExpiredProgramSeats(now: Date): Promise<number> {
 }
 
 /**
- * @spec [SCL-292; Program_View_Plan.md P2-6; contracts/notifications.contract.md §2.3; Karl,
+ * @spec [SCL-293; Program_View_Plan.md P2-6; contracts/notifications.contract.md §2.3; Karl,
  *        2026-12-30] | @implemented [2026-12-30]
  *
  * plain English: tells the student and every linked parent that a program seat ends in 14, 7 or 2

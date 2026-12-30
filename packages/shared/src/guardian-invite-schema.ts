@@ -123,7 +123,7 @@ export const joinTokenRequestSchema = z
   .strict();
 
 /**
- * The same two bodies carrying a program's code in `token` (SCL-292; Program_View_Plan.md P2-1,
+ * The same two bodies carrying a program's code in `token` (SCL-293; Program_View_Plan.md P2-1,
  * P2-3). Codes use the student link code's alphabet, length and typing rules. A claim also names
  * the version of the notice the student was shown.
  */

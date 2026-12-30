@@ -21,7 +21,7 @@
  * (server/middleware/request-id.ts), so the token travels in the POST body only, and nothing
  * here logs it.
  *
- * A program's code travels the same two routes in the same `token` field (SCL-292;
+ * A program's code travels the same two routes in the same `token` field (SCL-293;
  * Program_View_Plan.md P2-1, P2-3; Karl, 2026-12-27). It is answered first, by
  * services/program-service.ts, and never reaches an invite, a guardian link or a charge.
  *

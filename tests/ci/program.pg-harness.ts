@@ -2,7 +2,7 @@
  * The one program scenario on real Postgres, shared by the joining suite and the seat-notice
  * suite (CLAUDE.md, "one scenario, shared").
  *
- * @spec [SCL-292; docs/plans/Program_View_Plan.md Step 2] | @implemented [2026-12-30]
+ * @spec [SCL-293; docs/plans/Program_View_Plan.md Step 2] | @implemented [2026-12-30]
  *
  * plain English: the whole migration pipeline, a few people, and two programs. The suites put
  * people in and take them out through the real functions and routes.

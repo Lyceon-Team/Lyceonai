@@ -49,7 +49,7 @@ function guardianLabel(link: StudentGuardianLinkView): string {
  * hint, whose "above" points at a code that sits below the status box there; with no link the
  * heading is the prototype's "No guardian linked".
  *
- * 2026-12-30 (SCL-292; Program_View_Plan.md P2-5): the same list read names the student's program,
+ * 2026-12-30 (SCL-293; Program_View_Plan.md P2-5): the same list read names the student's program,
  * whose staff also see their progress, so its row and "Leave program" are here, behind the same
  * kind of confirmation. Drawn only when the server names one.
  */

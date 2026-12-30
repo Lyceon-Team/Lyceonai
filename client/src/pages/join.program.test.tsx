@@ -2,7 +2,7 @@
 /**
  * `/join/:token` with a program's code, through the real App router.
  *
- * @spec [SCL-292 IS 2 and 3; docs/plans/Program_View_Plan.md P2-1, P2-3; DESIGN.md §5]
+ * @spec [SCL-293 IS 1 and 2; docs/plans/Program_View_Plan.md P2-1, P2-3; DESIGN.md §5]
  *       | @implemented [2026-12-30]
  *
  * plain English: the notice is on the page before anything is posted, signed in or out; Join
@@ -36,6 +36,7 @@ const auth = vi.hoisted(() => ({
 }));
 const claim = vi.hoisted(() => ({
   outcome: "claimed" as string,
+  outdated: false,
   bodies: [] as unknown[],
 }));
 
@@ -52,6 +53,13 @@ vi.mock("@/lib/csrf", () => ({
   csrfFetch: vi.fn(async (url: string, init?: RequestInit) => {
     if (url !== "/api/join/claim") return new Response("{}", { status: 404 });
     claim.bodies.push(JSON.parse(String(init?.body)));
+    if (claim.outdated) {
+      const error = {
+        code: "PROGRAM_NOTICE_OUTDATED",
+        message: "from the server",
+      };
+      return json({ error }, 400);
+    }
     return new Response(
       JSON.stringify(
         joinClaimResponseSchema.parse({ data: { outcome: claim.outcome } }),
@@ -96,6 +104,7 @@ beforeEach(() => {
   };
   auth.refreshUser.mockClear();
   claim.outcome = "claimed";
+  claim.outdated = false;
   claim.bodies = [];
   serveLookup({ state: "program", programName: "Test program" });
 });
@@ -135,6 +144,16 @@ describe("/join/:code", () => {
     expect(
       client.getQueryState(["an answer from before the seat"])?.isInvalidated,
     ).toBe(true);
+  });
+
+  it("a page showing an old notice says to reload, not just to try again", async () => {
+    signInAsStudent();
+    claim.outdated = true;
+    mountApp(Router, `/join/${CODE}`);
+    fireEvent.click(await screen.findByTestId("join-claim"));
+    expect(
+      (await screen.findByTestId("join-claim-error")).textContent,
+    ).toContain("Reload this page, then try again.");
   });
 
   it.each([

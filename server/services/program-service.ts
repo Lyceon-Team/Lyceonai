@@ -1,7 +1,7 @@
 /**
  * Programs: the server's one data layer for joining, leaving and seat notices.
  *
- * @spec [SCL-292; Doc-01_V8 §35; docs/plans/Program_View_Plan.md Step 2;
+ * @spec [SCL-293; Doc-01_V8 §35; docs/plans/Program_View_Plan.md Step 2;
  *        supabase/migrations/20261230000000_program_join.sql] | @implemented [2026-12-30]
  *
  * plain English: the rules live in SQL once; this file calls them and checks what comes back.
