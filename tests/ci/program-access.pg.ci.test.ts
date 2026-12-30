@@ -675,6 +675,38 @@ describe.skipIf(!PG_AVAILABLE)("program access → real PG", () => {
       });
     });
 
+    it("answers 503, never 'no plan', when the seat can't be read", async () => {
+      // A plan paused over a dispute: the row alone gives no access, so the seat is asked for.
+      await setPlan(STUDENT, "active");
+      await pg.query(
+        `UPDATE public.entitlements SET tier = 'free' WHERE profile_id = $1`,
+        [STUDENT],
+      );
+      await addMember(PROGRAM, STUDENT, "student");
+      const { default: router } =
+        await import("../../server/routes/billing-routes");
+      const app = appFor(STUDENT, "student", "/api/billing", router);
+      expect((await request(app).get("/api/billing/status")).status).toBe(200);
+
+      // Only the direct seat read fails: `entitlement_active` answers from the plan here.
+      await pg.query("BEGIN");
+      try {
+        await pg.query(
+          `CREATE OR REPLACE FUNCTION public.entitlement_active(p_profile_id uuid)
+           RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT public.own_plan_active(p_profile_id) $$`,
+        );
+        await pg.query(
+          `ALTER FUNCTION public.program_seat_active(uuid) RENAME TO program_seat_away`,
+        );
+        const res = await request(app).get("/api/billing/status");
+        expect(res.status).toBe(503);
+        expect(res.body.code).toBe("BILLING_STATUS_UNAVAILABLE");
+      } finally {
+        await pg.query("ROLLBACK");
+      }
+      expect((await request(app).get("/api/billing/status")).status).toBe(200);
+    });
+
     it("goes back to the free or ended plan once the program ends", async () => {
       await setPlan(STUDENT, "canceled");
       await addMember(PROGRAM, STUDENT, "student");

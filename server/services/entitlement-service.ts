@@ -18,7 +18,7 @@
  *
  * expected outcome: `isEntitlementActiveForProfile(profileId)` returns the canonical
  * grace-inclusive verdict (active, trialing, or past_due until its grace deadline,
- * SCL-289) for the given profile id (= the user's
+ * SCL-289; or a live program seat, SCL-292) for the given profile id (= the user's
  * auth id; entitlements are student-scoped and keyed by profiles.id per genesis §20–24).
  *
  * trade-offs / edge cases:
@@ -46,7 +46,8 @@ export class EntitlementService {
    * Returns true iff the profile has a canonical active entitlement
    * (status IN ('active','trialing'), or 'past_due' until `grace_period_ends_at`
    * — grace-inclusive per owner ruling 2026-06-14, widened to include `trialing`
-   * by SCL-029, given Doc 01 §21's deadline by SCL-289 (migration 20261211000000)).
+   * by SCL-029, given Doc 01 §21's deadline by SCL-289 (migration 20261211000000)),
+   * or a live program seat (SCL-292).
    * Fails closed (false) on any RPC error.
    */
   static async isEntitlementActiveForProfile(

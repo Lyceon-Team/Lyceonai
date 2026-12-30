@@ -13,7 +13,8 @@
  *
  * THE RULE, STATED ONCE (owner ruling 2026-09-03).
  * `entitlement_active(profile_id)` — `status IN ('active','trialing')`, or
- * `past_due` until its grace deadline (SCL-289, migration 20261211000000) — is the
+ * `past_due` until its grace deadline (SCL-289, migration 20261211000000), or a live
+ * program seat (SCL-292) — is the
  * STANDING-GOOD predicate: is
  * billing in good order? `entitlements.tier` is the PRODUCT: what was bought.
  * Both are needed and neither is redundant. A surface consults both THROUGH
@@ -114,7 +115,8 @@ export type EntitlementDisplayInput = {
  * The one derivation. Both branches of `/api/billing/status` call this.
  *
  * `effectiveAccess` requires BOTH facts: the predicate said billing is in good
- * standing, AND the row names the premium product. A row that is `active` on
+ * standing, AND the row names the premium product or the student holds a live
+ * program seat, which no row records (SCL-292). A row that is `active` on
  * the `free` tier is billing-healthy and grants nothing, which is exactly why
  * the predicate alone cannot answer this question — and why the guardian branch,
  * which consulted only the predicate, could disagree with the self-pay branch,
