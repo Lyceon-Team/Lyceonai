@@ -964,6 +964,25 @@ describe("Billing: three states from managedBy and the plan (UI-S7 / F-40)", () 
     expect(screen.queryByTestId("button-manage-billing")).toBeNull();
   });
 
+  it("program: 'Your program provides your plan' and no button at all (SCL-292)", async () => {
+    serve({
+      billing: {
+        ...billingBody({ paid: true, subscription: true, customer: true }),
+        managedBy: deriveBillingManagedBy({
+          hasSubscription: true,
+          isStripeCustomer: true,
+          providedByProgram: true,
+        }),
+      },
+    });
+    await mount({ path: "/profile?tab=billing" });
+    const box = await screen.findByTestId("settings-billing-program");
+    expect(box.textContent).toContain("Your program provides your plan.");
+    expect(within(box).queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByTestId("button-manage-billing")).toBeNull();
+    expect(screen.queryByTestId("button-see-plans")).toBeNull();
+  });
+
   it("free: the free plan and See plans, which goes to the plans page", async () => {
     serve({
       billing: billingBody({

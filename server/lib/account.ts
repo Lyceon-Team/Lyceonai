@@ -275,7 +275,7 @@ export async function revokeGuardianLink(
 }
 
 import { EntitlementService } from "../services/entitlement-service";
-import { resolveEntitlementDisplay } from "./entitlement-display";
+import { resolveEntitlementDisplayFor } from "./entitlement-display";
 
 // ── Retired accounts model (owner ruling 2026-08-24) ─────────────────
 //
@@ -904,11 +904,12 @@ export async function resolveLinkedPairPremiumAccessForStudent(
    * entitlement rows are (`premium`, `active`), so no live account changes
    * state. The consumer is `resolvePaidKpiAccessForStudent`.
    */
-  const hasPremiumAccess = resolveEntitlementDisplay({
-    standingGood: studentActive,
-    tier: studentEntitlement?.tier ?? "free",
-    status: studentEntitlement?.status ?? "missing",
-  }).effectiveAccess;
+  const { effectiveAccess: hasPremiumAccess } =
+    await resolveEntitlementDisplayFor(studentUserId, {
+      standingGood: studentActive,
+      tier: studentEntitlement?.tier ?? "free",
+      status: studentEntitlement?.status ?? "missing",
+    });
 
   return {
     role: "student",
@@ -1104,11 +1105,12 @@ export async function resolveLinkedPairPremiumAccessForGuardian(
    * of it — SP25-001's single-evaluator rule is untouched. The resolver supplies
    * the PRODUCT check the predicate deliberately does not make.
    */
-  const hasPremiumAccess = resolveEntitlementDisplay({
-    standingGood: studentActive,
-    tier: studentEntitlement?.tier ?? "free",
-    status: studentEntitlement?.status ?? "missing",
-  }).effectiveAccess;
+  const { effectiveAccess: hasPremiumAccess } =
+    await resolveEntitlementDisplayFor(link.student_profile_id, {
+      standingGood: studentActive,
+      tier: studentEntitlement?.tier ?? "free",
+      status: studentEntitlement?.status ?? "missing",
+    });
 
   return {
     role: "guardian",

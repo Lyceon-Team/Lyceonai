@@ -73,6 +73,25 @@ State-vocabulary mapping (Doc 01 V8 §22 → genesis `(tier,status)`): `premium_
 > unpaid invoice; it is cleared when the subscription is active again. Every reader calls this one
 > function, so none of them changes.
 
+> **SCL-292 (Karl, 2026-12-27) — a program seat.** The body above moved, unchanged, into
+> `own_plan_active`, and the entitled status set lives there. `entitlement_active` is still the one
+> evaluator every reader calls; it is now own plan OR a live program seat (`program_seat_active`: an
+> active student seat in a program that has started and not ended). A seat is never written into
+> `entitlements`. Migration `20261227000000_program_seats.sql`:
+
+```sql
+CREATE OR REPLACE FUNCTION public.own_plan_active(p_profile_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.entitlements e
+     WHERE e.profile_id = p_profile_id
+       AND (e.status IN ('active', 'trialing')
+            OR (e.status = 'past_due'
+                AND (e.grace_period_ends_at IS NULL OR e.grace_period_ends_at > now())))
+  );
+$$;
+```
+
 ## 2. The TS consumer — one definition, asserted identical
 
 The TS route layer MUST NOT re-derive entitlement. It resolves entitlement through the **one**

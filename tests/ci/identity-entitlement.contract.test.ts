@@ -163,6 +163,7 @@ vi.mock("../../server/services/entitlement-service", () => ({
     isEntitlementActiveForProfile:
       entitlementMocks.isEntitlementActiveForProfile,
     canAccessFeature: entitlementMocks.canAccessFeature,
+    readProgramSeatActive: vi.fn(async () => false),
   },
 }));
 

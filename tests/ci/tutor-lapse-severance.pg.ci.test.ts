@@ -194,9 +194,10 @@ describe.skipIf(!PG_AVAILABLE)(
       // Since SCL-289 the predicate also reads `grace_period_ends_at`, so the
       // trigger lists it too (migration 20261211000000); the deadline passing,
       // which is not a write, is covered by the billing-lapse job rewriting each
-      // expired deadline (`touchExpiredDeadline`).
+      // expired deadline (`touchExpiredDeadline`). Since SCL-292 that body is
+      // `own_plan_active`; a seat's columns have their own trigger.
       const p = await pg.query(
-        `SELECT prosrc FROM pg_proc WHERE proname = 'entitlement_active'`,
+        `SELECT prosrc FROM pg_proc WHERE proname = 'own_plan_active'`,
       );
       expect(p.rows).toHaveLength(1);
       const src = p.rows[0].prosrc as string;

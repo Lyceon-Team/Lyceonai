@@ -24,10 +24,12 @@ import { z } from "zod";
  * This list mirrors the SQL CASE arms exactly. The SQL is the derivation; this is
  * the wire vocabulary for it. If a future arm is added there, parsing here fails
  * closed rather than passing an unrecognised string to a caller that will treat
- * anything non-'allow' as a denial — which is the safe direction, but silently.
+ * anything but 'allow' or 'allow_program' as a denial — the safe direction, but silently.
  */
 const GUARDIAN_VIEW_DECISIONS = [
   "allow",
+  // Program staff, and the student holds a live seat in the same program (SCL-292).
+  "allow_program",
   "not_linked",
   "student_unentitled",
 ] as const;
@@ -41,7 +43,7 @@ export type GuardianViewDecision = z.infer<typeof guardianViewDecisionSchema>;
  * report's guardian shape, SCL-189; the student-only link routes). The chokepoint gate
  * enforces that no handler can see the caller's role itself — only this resolver answer.
  */
-const SUBJECT_VIA = ["self", "guardian"] as const;
+const SUBJECT_VIA = ["self", "guardian", "program"] as const;
 const subjectViaSchema = z.enum(SUBJECT_VIA);
 
 /**

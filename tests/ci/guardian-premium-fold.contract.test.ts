@@ -67,6 +67,7 @@ vi.mock("../../apps/api/src/lib/supabase-server", () => ({
 vi.mock("../../server/services/entitlement-service", () => ({
   EntitlementService: {
     isEntitlementActiveForProfile: dbMocks.isActive,
+    readProgramSeatActive: vi.fn(async () => false),
   },
 }));
 
