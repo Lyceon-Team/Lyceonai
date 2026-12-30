@@ -381,6 +381,16 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
       expect((await join("lookup", null, { token: CODE })).status).toBe(429);
     });
 
+    it("joining counts against the same code limit, so it is not a way around it; a guardian claim does not", async () => {
+      await join("claim", STUDENT, { ...joinBody(), token: "QQQ222" });
+      await join("claim", STUDENT, { token: "Z".repeat(43) });
+      expect(await buckets()).toEqual({ program_code_lookup_ip: 1 });
+      await pg.query(`UPDATE public.rate_limit_ledger_anon SET used_count = 300
+                       WHERE bucket_key = 'program_code_lookup_ip'`);
+      expect((await join("claim", STUDENT, joinBody())).status).toBe(429);
+      expect(await seats()).toEqual([]);
+    });
+
     it("a student joins, and a retry gets the same answer and one seat", async () => {
       for (let n = 0; n < 2; n++) {
         const res = await join("claim", STUDENT, joinBody());

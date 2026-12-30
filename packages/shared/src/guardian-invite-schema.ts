@@ -134,7 +134,8 @@ export const joinProgramRequestSchema = z
   })
   .strict();
 
-/** What /join tells a student before they join a program (Privacy Policy §5.1). */
+/** What /join tells a student before they join a program. Draft wording: the matching
+ * Privacy Policy change is still to be reviewed (Program_View_Plan.md Q9). */
 export const PROGRAM_JOIN_NOTICE =
   "Staff in this program will see your progress by subject and skill, your study calendar, " +
   "your scores and test dates, when you last practiced, planned days you missed, and how " +

@@ -160,6 +160,11 @@ router.post(
   doubleCsrfProtection,
   requireStudentRole,
   requireProfileComplete,
+  // Joining answers the same guess the lookup does, so it counts against the same limit.
+  (req: Request, res: Response, next: NextFunction) =>
+    joinProgramRequestSchema.safeParse(req.body).success
+      ? limitProgramLookup(req, res, next)
+      : next(),
   async (req: Request, res: Response) => {
     const requestId = req.requestId;
     const studentId = req.user!.id;
