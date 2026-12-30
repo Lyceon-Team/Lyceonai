@@ -30,6 +30,9 @@ MIG3="supabase/migrations/20261128000000_email_gate_milestone_window.sql"
 # Added 2026-11-21 (post-ALPHA brief item 4, SCL-281): 20261205000000 defines
 # email_gate_pause_profiles, the silent bulk pause; G76-G87 aim at MIG4.
 MIG4="supabase/migrations/20261205000000_email_gate_pause_profiles.sql"
+# Re-pointed 2026-12-30 (SCL-292, program notices): 20261230000000 LAST defines email_category, so
+# G01 and G02 aim at MIG5.
+MIG5="supabase/migrations/20261230000000_program_join.sql"
 TEMPLATES="server/lib/notifications/templates/email-gate.ts"
 DISPATCH="server/lib/notifications/dispatch.ts"
 LIFECYCLE="server/lib/lifecycle-email.ts"
@@ -42,7 +45,7 @@ SCORE_JOB="server/services/exam-score-renewal/job.ts"
 PASS=0; FAIL=0
 BACKUPS="$(mktemp -d /tmp/eg-mut.XXXX)"
 
-FILES=("$MIG" "$MIG2" "$MIG3" "$MIG4" "$TEMPLATES" "$DISPATCH" "$LIFECYCLE" "$TRANSPORT" "$SEND_CTX" "$LINKS" "$WEBHOOK" "$SCORE_SVC" "$SCORE_JOB")
+FILES=("$MIG" "$MIG2" "$MIG3" "$MIG4" "$MIG5" "$TEMPLATES" "$DISPATCH" "$LIFECYCLE" "$TRANSPORT" "$SEND_CTX" "$LINKS" "$WEBHOOK" "$SCORE_SVC" "$SCORE_JOB")
 for f in "${FILES[@]}"; do mkdir -p "$BACKUPS/$(dirname "$f")"; cp "$f" "$BACKUPS/$f"; done
 restore() { for f in "${FILES[@]}"; do cp "$BACKUPS/$f" "$f"; done; }
 trap 'restore; rm -rf "$BACKUPS"' EXIT
@@ -103,12 +106,12 @@ if [ "$FAIL" -gt 0 ]; then echo "EMAIL GATE MUTATIONS: BASELINE NOT GREEN"; exit
 
 # ── Categories ────────────────────────────────────────────────────────────────────────────
 echo "=== G01 the SQL map drops a governed kind ==="
-need_last email_category G01 "$MIG"
-plant "$MIG" "                    'review_ask', 'lifecycle_reminder_due'," "                    'lifecycle_reminder_due'," || { bad "G01 STALE"; exit 1; }
+need_last email_category G01 "$MIG5"
+plant "$MIG5" "                    'review_ask', 'lifecycle_reminder_due'," "                    'lifecycle_reminder_due'," || { bad "G01 STALE"; exit 1; }
 run "G01 one category map" "C1: SQL email_category and the shared map agree" "$PG_SUITE"
 
 echo "=== G02 an always kind is no longer always ==="
-plant "$MIG" "    WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested'," "    WHEN p_kind IN ('guardian_unlinked', 'exam_score_report_requested'," || { bad "G02 STALE"; exit 1; }
+plant "$MIG5" "    WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested'," "    WHEN p_kind IN ('guardian_unlinked', 'exam_score_report_requested'," || { bad "G02 STALE"; exit 1; }
 run "G02 always is never blocked" "S6: paused refuses governed" "$PG_SUITE"
 
 # ── States and thresholds ─────────────────────────────────────────────────────────────────

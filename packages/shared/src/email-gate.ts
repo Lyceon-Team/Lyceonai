@@ -36,6 +36,7 @@ export const EMAIL_KIND_CATEGORY = {
   renewal_decision_requested: "always",
   welcome: "always",
   entitled: "always",
+  program_joined: "always",
   qotd_daily: "governed",
   study_plan_changed: "governed",
   missed_plan_alert: "governed",

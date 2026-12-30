@@ -15,6 +15,8 @@
 --   * A program code looked up on /join has its own limit, 300 an hour per IP address (Karl,
 --     2026-12-27, change 2: a school's students share one address). The guardian invite limit
 --     stays at 60.
+--   * emit_program_notices: a linked parent is told when their student joins, in the same
+--     transaction, once.
 --
 -- OWNER-RUN. Karl applies to prod, after 20261227000000 and before the code that calls these
 -- functions is deployed. DO NOT auto-apply.
@@ -23,6 +25,8 @@
 --   DROP FUNCTION IF EXISTS public.claim_program_seat(text, uuid, text, text);
 --   UPDATE public.rate_limit_runtime_config SET value = value - 'program_code_lookup_ip'
 --    WHERE key = 'bucket_definitions';
+--   DROP FUNCTION IF EXISTS public.emit_program_notices(uuid, text, uuid);
+--   (then re-run the CHECK and email_category of 20261126000000)
 -- ---------------------------------------------------------------------------
 
 BEGIN;
@@ -100,6 +104,7 @@ BEGIN
           jsonb_build_object('program_id', v_program.id, 'seat_id', v_seat_id,
                              'notice_version', p_notice_version),
           jsonb_build_object('request_id', p_request_id));
+  PERFORM public.emit_program_notices(v_program.id, 'joined', v_seat_id);
 
   RETURN jsonb_build_object('outcome', 'claimed', 'seat_id', v_seat_id, 'created', true);
 END;
@@ -124,5 +129,103 @@ BEGIN
   END IF;
 END
 $rl$;
+
+-- ---------------------------------------------------------------------------
+-- 3. P2-4: the program notices
+-- ---------------------------------------------------------------------------
+-- Event types (contract C1.1; list otherwise identical to 20261126000000).
+ALTER TABLE public.notification_events
+  DROP CONSTRAINT IF EXISTS notification_events_type_check;
+ALTER TABLE public.notification_events
+  ADD CONSTRAINT notification_events_type_check
+  CHECK (event_type IN ('guardian_linked',
+                        'guardian_unlinked',
+                        'full_length_week',
+                        'full_length_tomorrow',
+                        'exam_score_report_requested',
+                        'renewal_decision_requested',
+                        'qotd_daily',
+                        'study_plan_changed',
+                        'missed_plan_alert',
+                        'back_on_track',
+                        'guardian_daily_digest',
+                        'review_ask',
+                        'lifecycle_reminder_due',
+                        'lifecycle_diagnostic_unfinished',
+                        'lifecycle_pro_no_plan',
+                        'lifecycle_practising_free',
+                        'sat_week_before',
+                        'sat_day_after',
+                        'sat_scores_released',
+                        'email_gate_paused_notice',
+                        'email_gate_guardian_paused',
+                        'program_joined'));
+
+-- The category of every email kind (body otherwise identical to 20261126000000; G01 and G02 in
+-- scripts/ci/email-gate.mutations.sh aim here).
+CREATE OR REPLACE FUNCTION public.email_category(p_kind text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $fn$
+BEGIN
+  RETURN CASE
+    WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested',
+                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined')
+      THEN 'always'
+    WHEN p_kind IN ('qotd_daily', 'study_plan_changed', 'missed_plan_alert', 'back_on_track',
+                    'full_length_week', 'full_length_tomorrow', 'guardian_daily_digest',
+                    'review_ask', 'lifecycle_reminder_due', 'lifecycle_diagnostic_unfinished',
+                    'lifecycle_pro_no_plan', 'lifecycle_practising_free', 'manual_campaign')
+      THEN 'governed'
+    WHEN p_kind IN ('sat_week_before', 'sat_day_after', 'sat_scores_released')
+      THEN 'milestone'
+    WHEN p_kind IN ('email_gate_paused_notice', 'email_gate_guardian_paused')
+      THEN 'notice'
+    ELSE public.email_category_unknown(p_kind)
+  END;
+END;
+$fn$;
+
+-- The one writer of a program's notices, in the caller's transaction. Source id = seat + stage, so
+-- a repeat writes nothing. Parents are read from guardian_links itself, not from the access gate.
+CREATE FUNCTION public.emit_program_notices(
+  p_program_id uuid,
+  p_stage      text,
+  p_seat_id    uuid
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE
+  v_seat record;
+BEGIN
+  FOR v_seat IN
+    SELECT m.id, m.profile_id, p.name, s.display_name,
+           (SELECT COALESCE(jsonb_agg(DISTINCT l.guardian_profile_id), '[]'::jsonb)
+              FROM public.guardian_links l
+              JOIN public.profiles g ON g.id = l.guardian_profile_id AND g.deleted_at IS NULL
+             WHERE l.student_profile_id = m.profile_id AND l.status = 'active') AS parents
+      FROM public.program_members m
+      JOIN public.programs p ON p.id = m.program_id
+      JOIN public.profiles s ON s.id = m.profile_id AND s.deleted_at IS NULL
+     WHERE m.program_id = p_program_id AND m.member_type = 'student' AND m.id = p_seat_id
+  LOOP
+    PERFORM public.emit_notification_event(
+      public.notification_event_id('program_joined', v_seat.id::text),
+      'program_joined',
+      v_seat.profile_id,
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'profile_id', parent, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+         FROM jsonb_array_elements(v_seat.parents) parent),
+      jsonb_build_object('student_display_name', COALESCE(v_seat.display_name, ''),
+                         'program_name', v_seat.name));
+  END LOOP;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.emit_program_notices(uuid, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.emit_program_notices(uuid, text, uuid) TO service_role;
 
 COMMIT;

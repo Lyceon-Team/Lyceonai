@@ -9,6 +9,8 @@
  */
 import type { Client } from "pg";
 import express, { type Router } from "express";
+import { vi } from "vitest";
+import type { EmailSendInput } from "../../server/lib/notifications/transport";
 import type { SupabaseUser } from "../../server/middleware/supabase-auth";
 import { bootstrapPgDatabase } from "../helpers/pg-supabase";
 
@@ -165,4 +167,28 @@ export async function messages(
     [eventType ?? null],
   );
   return r.rows;
+}
+
+/**
+ * Send everything queued, through the real dispatcher and templates, at noon in Chicago. With
+ * `down`, every send fails as the provider being unreachable does.
+ */
+export async function sendQueued(down = false): Promise<EmailSendInput[]> {
+  const { dispatchQueuedMessages } = await vi.importActual<
+    typeof import("../../server/lib/notifications/dispatch")
+  >("../../server/lib/notifications/dispatch");
+  const sent: EmailSendInput[] = [];
+  const noon = new Date();
+  noon.setUTCHours(18, 0, 0, 0);
+  await dispatchQueuedMessages({
+    now: noon,
+    transport: async (mail) => {
+      if (down) {
+        return { ok: false, error: { kind: "network", message: "down" } };
+      }
+      sent.push(mail);
+      return { ok: true, value: { providerMessageId: `re_${mail.idempotencyKey}` } };
+    },
+  });
+  return sent.sort((a, b) => a.to.localeCompare(b.to));
 }

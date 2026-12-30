@@ -28,13 +28,18 @@ import { makePgSupabase, PG_AVAILABLE, pgConnConfig } from "../helpers/pg-supaba
 import {
   appFor,
   CODE,
+  emailOf,
+  linkParent,
+  messages,
   NO_BIRTH_DATE,
   OTHER_CODE,
   OTHER_PROGRAM,
   PARENT,
+  PARENT_TWO,
   PROGRAM,
   PROGRAM_NAME,
   resetPrograms,
+  sendQueued,
   setupProgramDb,
   STUDENT,
   STUDENT_THREE,
@@ -64,6 +69,16 @@ vi.mock(
       next(),
   }),
 );
+
+// The routes ask for a send; the send itself is proved against the real dispatcher below, with a
+// fixed clock, because the real one waits for morning when this suite runs at night.
+const dispatched = vi.hoisted(() => ({ eventIds: [] as string[] }));
+vi.mock("../../server/lib/notifications/dispatch", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  dispatchQueuedMessages: async (options: { eventId: string }) => {
+    dispatched.eventIds.push(options.eventId);
+  },
+}));
 
 /** One POST on the real join router, as `caller` (null: signed out). */
 async function join(
@@ -126,7 +141,10 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
   afterAll(async () => {
     await pg?.end();
   });
-  beforeEach(() => resetPrograms(pg));
+  beforeEach(async () => {
+    dispatched.eventIds = [];
+    await resetPrograms(pg);
+  });
 
   describe("P2-2: claim_program_seat", () => {
     it("writes the seat with its notice version, records it, and gives access", async () => {
@@ -381,6 +399,64 @@ describe.skipIf(!PG_AVAILABLE)("joining a program → real PG", () => {
       expect((await join("claim", null, joinBody())).status).toBe(401);
       expect((await join("claim", PARENT, joinBody())).status).toBe(403);
       expect(await seats()).toEqual([]);
+    });
+  });
+
+  describe("P2-4: linked parents are told", () => {
+    const row = (recipient: string, channel: string) => ({
+      event_type: "program_joined",
+      recipient,
+      channel,
+      status: channel === "in_app" ? "delivered" : "queued",
+      payload: { student_display_name: "Ana Lopez", program_name: PROGRAM_NAME },
+    });
+
+    it("tells every actively linked parent once, in the app and by email, and nobody else", async () => {
+      await linkParent(pg, PARENT, STUDENT);
+      await linkParent(pg, PARENT_TWO, STUDENT, "revoked");
+      await linkParent(pg, PARENT_TWO, STUDENT_TWO);
+      await join("claim", STUDENT, joinBody());
+      await join("claim", STUDENT, joinBody());
+      expect(await messages(pg)).toEqual([
+        row(PARENT, "in_app"),
+        row(PARENT, "email"),
+      ]);
+      const r = await pg.query(
+        `SELECT event_id, event_id = public.notification_event_id('program_joined',
+                  (SELECT id::text FROM public.program_members)) AS derived
+           FROM public.notification_events`,
+      );
+      expect(r.rows).toEqual([{ event_id: expect.any(String), derived: true }]);
+      // Asked for once, by the claim that made the seat.
+      expect(dispatched.eventIds).toEqual([r.rows[0].event_id]);
+    });
+
+    it("the email names the student and the program, and a second send sends nothing", async () => {
+      await linkParent(pg, PARENT, STUDENT);
+      await claimSeat(STUDENT);
+      const [mail, ...rest] = await sendQueued();
+      expect(rest).toEqual([]);
+      expect(mail).toMatchObject({
+        to: emailOf(PARENT),
+        subject: `Ana Lopez joined ${PROGRAM_NAME} on Lyceon`,
+        fromCategory: "guardian",
+      });
+      expect(mail!.text).toContain("Staff in the program can see");
+      expect(mail!.text).toContain("Ana Lopez can leave at any time in Settings.");
+      expect(await sendQueued()).toEqual([]);
+    });
+
+    it("is written with the seat or not at all, and not for a refused claim", async () => {
+      await linkParent(pg, PARENT, STUDENT);
+      await pg.query("BEGIN");
+      await claimSeat(STUDENT);
+      expect(await messages(pg)).toHaveLength(2);
+      await pg.query("ROLLBACK");
+      expect(await messages(pg)).toEqual([]);
+      expect(await claimSeat(STUDENT, "QQQ222")).toEqual({
+        outcome: "not_found",
+      });
+      expect(await messages(pg)).toEqual([]);
     });
   });
 });

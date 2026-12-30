@@ -5095,6 +5095,7 @@ BEGIN
           jsonb_build_object('program_id', v_program.id, 'seat_id', v_seat_id,
                              'notice_version', p_notice_version),
           jsonb_build_object('request_id', p_request_id));
+  PERFORM public.emit_program_notices(v_program.id, 'joined', v_seat_id);
 
   RETURN jsonb_build_object('outcome', 'claimed', 'seat_id', v_seat_id, 'created', true);
 END;
@@ -6657,7 +6658,7 @@ CREATE FUNCTION public.email_category(p_kind text) RETURNS text
 BEGIN
   RETURN CASE
     WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested',
-                    'renewal_decision_requested', 'welcome', 'entitled')
+                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined')
       THEN 'always'
     WHEN p_kind IN ('qotd_daily', 'study_plan_changed', 'missed_plan_alert', 'back_on_track',
                     'full_length_week', 'full_length_tomorrow', 'guardian_daily_digest',
@@ -7984,6 +7985,42 @@ BEGIN
   FROM jsonb_array_elements(p_recipients) AS r
   CROSS JOIN LATERAL jsonb_array_elements_text(r -> 'channels') AS c(channel)
   ON CONFLICT (event_id, recipient_profile_id, channel) DO NOTHING;
+END;
+$$;
+
+
+--
+-- Name: emit_program_notices(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+DECLARE
+  v_seat record;
+BEGIN
+  FOR v_seat IN
+    SELECT m.id, m.profile_id, p.name, s.display_name,
+           (SELECT COALESCE(jsonb_agg(DISTINCT l.guardian_profile_id), '[]'::jsonb)
+              FROM public.guardian_links l
+              JOIN public.profiles g ON g.id = l.guardian_profile_id AND g.deleted_at IS NULL
+             WHERE l.student_profile_id = m.profile_id AND l.status = 'active') AS parents
+      FROM public.program_members m
+      JOIN public.programs p ON p.id = m.program_id
+      JOIN public.profiles s ON s.id = m.profile_id AND s.deleted_at IS NULL
+     WHERE m.program_id = p_program_id AND m.member_type = 'student' AND m.id = p_seat_id
+  LOOP
+    PERFORM public.emit_notification_event(
+      public.notification_event_id('program_joined', v_seat.id::text),
+      'program_joined',
+      v_seat.profile_id,
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'profile_id', parent, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+         FROM jsonb_array_elements(v_seat.parents) parent),
+      jsonb_build_object('student_display_name', COALESCE(v_seat.display_name, ''),
+                         'program_name', v_seat.name));
+  END LOOP;
 END;
 $$;
 
@@ -21353,7 +21390,7 @@ CREATE TABLE public.notification_events (
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     expires_at timestamp with time zone,
-    CONSTRAINT notification_events_type_check CHECK ((event_type = ANY (ARRAY['guardian_linked'::text, 'guardian_unlinked'::text, 'full_length_week'::text, 'full_length_tomorrow'::text, 'exam_score_report_requested'::text, 'renewal_decision_requested'::text, 'qotd_daily'::text, 'study_plan_changed'::text, 'missed_plan_alert'::text, 'back_on_track'::text, 'guardian_daily_digest'::text, 'review_ask'::text, 'lifecycle_reminder_due'::text, 'lifecycle_diagnostic_unfinished'::text, 'lifecycle_pro_no_plan'::text, 'lifecycle_practising_free'::text, 'sat_week_before'::text, 'sat_day_after'::text, 'sat_scores_released'::text, 'email_gate_paused_notice'::text, 'email_gate_guardian_paused'::text])))
+    CONSTRAINT notification_events_type_check CHECK ((event_type = ANY (ARRAY['guardian_linked'::text, 'guardian_unlinked'::text, 'full_length_week'::text, 'full_length_tomorrow'::text, 'exam_score_report_requested'::text, 'renewal_decision_requested'::text, 'qotd_daily'::text, 'study_plan_changed'::text, 'missed_plan_alert'::text, 'back_on_track'::text, 'guardian_daily_digest'::text, 'review_ask'::text, 'lifecycle_reminder_due'::text, 'lifecycle_diagnostic_unfinished'::text, 'lifecycle_pro_no_plan'::text, 'lifecycle_practising_free'::text, 'sat_week_before'::text, 'sat_day_after'::text, 'sat_scores_released'::text, 'email_gate_paused_notice'::text, 'email_gate_guardian_paused'::text, 'program_joined'::text])))
 );
 
 
@@ -31381,6 +31418,14 @@ GRANT ALL ON FUNCTION public.emit_notification_event(p_event_id uuid, p_event_ty
 
 REVOKE ALL ON FUNCTION public.emit_notification_event(p_event_id uuid, p_event_type text, p_subject_profile_id uuid, p_recipients jsonb, p_payload jsonb, p_expires_at timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.emit_notification_event(p_event_id uuid, p_event_type text, p_subject_profile_id uuid, p_recipients jsonb, p_payload jsonb, p_expires_at timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid) TO service_role;
 
 
 --

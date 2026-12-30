@@ -53,6 +53,7 @@ describe("notifications schema", () => {
       "sat_scores_released",
       "email_gate_paused_notice",
       "email_gate_guardian_paused",
+      "program_joined",
     ]);
   });
 

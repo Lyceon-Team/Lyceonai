@@ -14,6 +14,8 @@ import type {
   JoinLookupResponse,
 } from "../../packages/shared/src/guardian-invite-schema";
 import { supabaseServer } from "../../apps/api/src/lib/supabase-server";
+import { dispatchQueuedMessages } from "../lib/notifications/dispatch";
+import { notificationEventId } from "../lib/notifications/event-id";
 
 function failure(op: string, error: { code?: string }): Error {
   return new Error(`program ${op} failed (${error.code ?? "unknown"})`);
@@ -77,5 +79,11 @@ export async function claimProgramSeat(input: {
   });
   if (error) throw failure("claim", error);
   const result = claimResultSchema.parse(data);
+  if (result.outcome === "claimed" && result.created) {
+    // Queued in the claim's transaction; delivered now. The dispatcher never throws.
+    await dispatchQueuedMessages({
+      eventId: notificationEventId("program_joined", result.seat_id),
+    });
+  }
   return result.outcome === "not_found" ? "program_not_found" : result.outcome;
 }
