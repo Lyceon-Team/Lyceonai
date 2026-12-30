@@ -16,7 +16,11 @@
 --     2026-12-27, change 2: a school's students share one address). The guardian invite limit
 --     stays at 60.
 --   * emit_program_notices: a linked parent is told when their student joins, in the same
---     transaction, once.
+--     transaction, once. The student and every actively linked parent are told 14, 7 and 2 days
+--     before a seat ends (called by the daily billing-lapse job; not while the student's own plan
+--     runs) and once when it has ended.
+--   * The trigger on program_members writes the "ended" notice however a seat ends: the daily job,
+--     the owner's file, the student leaving, staff, or joining the next program.
 --
 -- OWNER-RUN. Karl applies to prod, after 20261227000000 and before the code that calls these
 -- functions is deployed. DO NOT auto-apply.
@@ -25,6 +29,8 @@
 --   DROP FUNCTION IF EXISTS public.claim_program_seat(text, uuid, text, text);
 --   UPDATE public.rate_limit_runtime_config SET value = value - 'program_code_lookup_ip'
 --    WHERE key = 'bucket_definitions';
+--   DROP TRIGGER IF EXISTS program_members_seat_ended_notify ON public.program_members;
+--   DROP FUNCTION IF EXISTS public.program_seat_ended_notify();
 --   DROP FUNCTION IF EXISTS public.emit_program_notices(uuid, text, uuid);
 --   (then re-run the CHECK and email_category of 20261126000000)
 -- ---------------------------------------------------------------------------
@@ -131,7 +137,7 @@ END
 $rl$;
 
 -- ---------------------------------------------------------------------------
--- 3. P2-4: the program notices
+-- 3. P2-4, P2-6: the program notices
 -- ---------------------------------------------------------------------------
 -- Event types (contract C1.1; list otherwise identical to 20261126000000).
 ALTER TABLE public.notification_events
@@ -159,7 +165,9 @@ ALTER TABLE public.notification_events
                         'sat_scores_released',
                         'email_gate_paused_notice',
                         'email_gate_guardian_paused',
-                        'program_joined'));
+                        'program_joined',
+                        'program_seat_student',
+                        'program_seat_parent'));
 
 -- The category of every email kind (body otherwise identical to 20261126000000; G01 and G02 in
 -- scripts/ci/email-gate.mutations.sh aim here).
@@ -172,12 +180,14 @@ AS $fn$
 BEGIN
   RETURN CASE
     WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested',
-                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined')
+                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined',
+                    'program_seat_student')
       THEN 'always'
     WHEN p_kind IN ('qotd_daily', 'study_plan_changed', 'missed_plan_alert', 'back_on_track',
                     'full_length_week', 'full_length_tomorrow', 'guardian_daily_digest',
                     'review_ask', 'lifecycle_reminder_due', 'lifecycle_diagnostic_unfinished',
-                    'lifecycle_pro_no_plan', 'lifecycle_practising_free', 'manual_campaign')
+                    'lifecycle_pro_no_plan', 'lifecycle_practising_free', 'manual_campaign',
+                    'program_seat_parent')
       THEN 'governed'
     WHEN p_kind IN ('sat_week_before', 'sat_day_after', 'sat_scores_released')
       THEN 'milestone'
@@ -189,43 +199,105 @@ END;
 $fn$;
 
 -- The one writer of a program's notices, in the caller's transaction. Source id = seat + stage, so
--- a repeat writes nothing. Parents are read from guardian_links itself, not from the access gate.
+-- a repeat writes nothing. Parents are read from guardian_links itself, not from the access gate,
+-- which stops answering for a seat that has ended.
+--   p_stage    'joined' (parents only), '14' / '7' / '2' (days before the end), or 'ended'.
+--   p_seat_id  one seat, or NULL for every live seat in the program (the daily job's warnings).
 CREATE FUNCTION public.emit_program_notices(
   p_program_id uuid,
   p_stage      text,
-  p_seat_id    uuid
+  p_seat_id    uuid DEFAULT NULL
 ) RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $fn$
 DECLARE
-  v_seat record;
+  v_seat     record;
+  v_own_plan boolean;
+  v_parents  jsonb;
+  v_payload  jsonb;
+  v_expires  timestamptz;
 BEGIN
+  IF p_stage NOT IN ('joined', '14', '7', '2', 'ended') THEN
+    RAISE EXCEPTION 'emit_program_notices: unknown stage %', p_stage USING ERRCODE = '22023';
+  END IF;
   FOR v_seat IN
-    SELECT m.id, m.profile_id, p.name, s.display_name,
-           (SELECT COALESCE(jsonb_agg(DISTINCT l.guardian_profile_id), '[]'::jsonb)
-              FROM public.guardian_links l
-              JOIN public.profiles g ON g.id = l.guardian_profile_id AND g.deleted_at IS NULL
-             WHERE l.student_profile_id = m.profile_id AND l.status = 'active') AS parents
+    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at,
+           COALESCE(s.display_name, '') AS display_name
       FROM public.program_members m
       JOIN public.programs p ON p.id = m.program_id
       JOIN public.profiles s ON s.id = m.profile_id AND s.deleted_at IS NULL
-     WHERE m.program_id = p_program_id AND m.member_type = 'student' AND m.id = p_seat_id
+     WHERE m.program_id = p_program_id AND m.member_type = 'student'
+       AND CASE WHEN p_seat_id IS NULL THEN m.status = 'active' ELSE m.id = p_seat_id END
   LOOP
+    v_own_plan := public.own_plan_active(v_seat.profile_id);
+    CONTINUE WHEN v_own_plan AND p_stage IN ('14', '7', '2');
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'profile_id', g.id, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+      INTO v_parents
+      FROM public.profiles g
+     WHERE g.deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM public.guardian_links l
+                    WHERE l.guardian_profile_id = g.id AND l.student_profile_id = v_seat.profile_id
+                      AND l.status = 'active');
+    v_payload := jsonb_build_object('student_display_name', v_seat.display_name,
+                                    'program_name', v_seat.name);
+    IF p_stage = 'joined' THEN
+      PERFORM public.emit_notification_event(
+        public.notification_event_id('program_joined', v_seat.id::text),
+        'program_joined', v_seat.profile_id, v_parents, v_payload);
+      CONTINUE;
+    END IF;
+
+    v_payload := v_payload || jsonb_build_object(
+      'stage', p_stage,
+      -- The last day with access: a second before the seat stops, as a Chicago date.
+      'last_day', to_char((LEAST(v_seat.ended_at, v_seat.ends_at) - interval '1 second')
+                            AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD'),
+      'own_plan_continues', v_own_plan);
+    v_expires := CASE WHEN p_stage <> 'ended' THEN v_seat.ends_at END;
     PERFORM public.emit_notification_event(
-      public.notification_event_id('program_joined', v_seat.id::text),
-      'program_joined',
-      v_seat.profile_id,
-      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
-                'profile_id', parent, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
-         FROM jsonb_array_elements(v_seat.parents) parent),
-      jsonb_build_object('student_display_name', COALESCE(v_seat.display_name, ''),
-                         'program_name', v_seat.name));
+      public.notification_event_id('program_seat_student', v_seat.id || ':' || p_stage),
+      'program_seat_student', v_seat.profile_id,
+      jsonb_build_array(jsonb_build_object(
+        'profile_id', v_seat.profile_id, 'channels', jsonb_build_array('in_app', 'email'))),
+      v_payload, v_expires);
+    PERFORM public.emit_notification_event(
+      public.notification_event_id('program_seat_parent', v_seat.id || ':' || p_stage),
+      'program_seat_parent', v_seat.profile_id, v_parents, v_payload, v_expires);
   END LOOP;
 END;
 $fn$;
 REVOKE ALL ON FUNCTION public.emit_program_notices(uuid, text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.emit_program_notices(uuid, text, uuid) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4. P2-6: however a seat ends, its people are told, in the same transaction
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION public.program_seat_ended_notify()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+BEGIN
+  -- G-12: a warning still waiting to be sent would arrive after this notice, with the old date.
+  UPDATE public.notification_events SET expires_at = now()
+   WHERE expires_at > now()
+     AND event_id IN (SELECT public.notification_event_id(t, NEW.id || ':' || s)
+                        FROM unnest(ARRAY['program_seat_student', 'program_seat_parent']) t,
+                             unnest(ARRAY['14', '7', '2']) s);
+  PERFORM public.emit_program_notices(NEW.program_id, 'ended', NEW.id);
+  RETURN NULL;
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.program_seat_ended_notify() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER program_members_seat_ended_notify
+AFTER UPDATE OF status ON public.program_members
+FOR EACH ROW WHEN (NEW.member_type = 'student' AND OLD.status = 'active' AND NEW.status = 'ended')
+EXECUTE FUNCTION public.program_seat_ended_notify();
 
 COMMIT;

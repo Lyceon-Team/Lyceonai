@@ -61,6 +61,8 @@ import { z } from "zod";
  *
  * `program_joined` joined on 2026-12-30 (SCL-292, Program_View_Plan.md P2-4; 20261230000000): a
  * linked parent is told that their student joined a program, once per seat.
+ * `program_seat_student` and `program_seat_parent` (P2-6, same day): a place is ending in 14, 7 or
+ * 2 days, or has ended. Two types because their email categories differ.
  */
 export const NOTIFICATION_EVENT_TYPES = [
   "guardian_linked",
@@ -85,6 +87,8 @@ export const NOTIFICATION_EVENT_TYPES = [
   "email_gate_paused_notice",
   "email_gate_guardian_paused",
   "program_joined",
+  "program_seat_student",
+  "program_seat_parent",
 ] as const;
 export const notificationEventTypeSchema = z.enum(NOTIFICATION_EVENT_TYPES);
 export type NotificationEventType = z.infer<typeof notificationEventTypeSchema>;
@@ -549,6 +553,16 @@ export const programJoinedPayloadSchema = z
   .object({ student_display_name: z.string(), program_name: z.string() })
   .strict();
 export type ProgramJoinedPayload = z.infer<typeof programJoinedPayloadSchema>;
+
+/** `last_day` is the last day with access, as an America/Chicago date. */
+export const programSeatPayloadSchema = programJoinedPayloadSchema
+  .extend({
+    stage: z.enum(["14", "7", "2", "ended"]),
+    last_day: isoDate,
+    own_plan_continues: z.boolean(),
+  })
+  .strict();
+export type ProgramSeatPayload = z.infer<typeof programSeatPayloadSchema>;
 
 export const guardianDigestPreferenceSchema = z
   .object({ enabled: z.boolean() })

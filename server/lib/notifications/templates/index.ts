@@ -27,6 +27,7 @@ import {
   satScoresReleasedPayloadSchema,
   satWeekBeforePayloadSchema,
   programJoinedPayloadSchema,
+  programSeatPayloadSchema,
   type NotificationEventType,
 } from "../../../../packages/shared/src/notifications-schema";
 import { err, ok, type Result } from "../../../../packages/shared/src/result";
@@ -72,7 +73,12 @@ import {
   satScoresReleasedEmail,
   satWeekBeforeEmail,
 } from "./email-gate";
-import { programJoinedEmail, programJoinedInApp } from "./program";
+import {
+  programJoinedEmail,
+  programJoinedInApp,
+  programSeatEmail,
+  programSeatInApp,
+} from "./program";
 import type { EmailRender, InAppRender, RenderContext } from "./shared";
 
 export type { EmailRender, InAppRender, RenderContext } from "./shared";
@@ -209,6 +215,13 @@ export function renderInApp(
         ? ok(programJoinedInApp(parsed.data))
         : err("program_joined payload does not match its schema");
     }
+    case "program_seat_student":
+    case "program_seat_parent": {
+      const parsed = programSeatPayloadSchema.safeParse(payload);
+      return parsed.success
+        ? ok(programSeatInApp(parsed.data, ctx))
+        : err(`${eventType} payload does not match its schema`);
+    }
   }
 }
 
@@ -340,6 +353,13 @@ export function renderEmail(
       return parsed.success
         ? ok(programJoinedEmail(parsed.data, ctx))
         : err("program_joined payload does not match its schema");
+    }
+    case "program_seat_student":
+    case "program_seat_parent": {
+      const parsed = programSeatPayloadSchema.safeParse(payload);
+      return parsed.success
+        ? ok(programSeatEmail(parsed.data, ctx))
+        : err(`${eventType} payload does not match its schema`);
     }
   }
 }

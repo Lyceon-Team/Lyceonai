@@ -6658,12 +6658,14 @@ CREATE FUNCTION public.email_category(p_kind text) RETURNS text
 BEGIN
   RETURN CASE
     WHEN p_kind IN ('guardian_linked', 'guardian_unlinked', 'exam_score_report_requested',
-                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined')
+                    'renewal_decision_requested', 'welcome', 'entitled', 'program_joined',
+                    'program_seat_student')
       THEN 'always'
     WHEN p_kind IN ('qotd_daily', 'study_plan_changed', 'missed_plan_alert', 'back_on_track',
                     'full_length_week', 'full_length_tomorrow', 'guardian_daily_digest',
                     'review_ask', 'lifecycle_reminder_due', 'lifecycle_diagnostic_unfinished',
-                    'lifecycle_pro_no_plan', 'lifecycle_practising_free', 'manual_campaign')
+                    'lifecycle_pro_no_plan', 'lifecycle_practising_free', 'manual_campaign',
+                    'program_seat_parent')
       THEN 'governed'
     WHEN p_kind IN ('sat_week_before', 'sat_day_after', 'sat_scores_released')
       THEN 'milestone'
@@ -7993,33 +7995,65 @@ $$;
 -- Name: emit_program_notices(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid) RETURNS void
+CREATE FUNCTION public.emit_program_notices(p_program_id uuid, p_stage text, p_seat_id uuid DEFAULT NULL::uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
 DECLARE
-  v_seat record;
+  v_seat     record;
+  v_own_plan boolean;
+  v_parents  jsonb;
+  v_payload  jsonb;
+  v_expires  timestamptz;
 BEGIN
+  IF p_stage NOT IN ('joined', '14', '7', '2', 'ended') THEN
+    RAISE EXCEPTION 'emit_program_notices: unknown stage %', p_stage USING ERRCODE = '22023';
+  END IF;
   FOR v_seat IN
-    SELECT m.id, m.profile_id, p.name, s.display_name,
-           (SELECT COALESCE(jsonb_agg(DISTINCT l.guardian_profile_id), '[]'::jsonb)
-              FROM public.guardian_links l
-              JOIN public.profiles g ON g.id = l.guardian_profile_id AND g.deleted_at IS NULL
-             WHERE l.student_profile_id = m.profile_id AND l.status = 'active') AS parents
+    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at,
+           COALESCE(s.display_name, '') AS display_name
       FROM public.program_members m
       JOIN public.programs p ON p.id = m.program_id
       JOIN public.profiles s ON s.id = m.profile_id AND s.deleted_at IS NULL
-     WHERE m.program_id = p_program_id AND m.member_type = 'student' AND m.id = p_seat_id
+     WHERE m.program_id = p_program_id AND m.member_type = 'student'
+       AND CASE WHEN p_seat_id IS NULL THEN m.status = 'active' ELSE m.id = p_seat_id END
   LOOP
+    v_own_plan := public.own_plan_active(v_seat.profile_id);
+    CONTINUE WHEN v_own_plan AND p_stage IN ('14', '7', '2');
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'profile_id', g.id, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+      INTO v_parents
+      FROM public.profiles g
+     WHERE g.deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM public.guardian_links l
+                    WHERE l.guardian_profile_id = g.id AND l.student_profile_id = v_seat.profile_id
+                      AND l.status = 'active');
+    v_payload := jsonb_build_object('student_display_name', v_seat.display_name,
+                                    'program_name', v_seat.name);
+    IF p_stage = 'joined' THEN
+      PERFORM public.emit_notification_event(
+        public.notification_event_id('program_joined', v_seat.id::text),
+        'program_joined', v_seat.profile_id, v_parents, v_payload);
+      CONTINUE;
+    END IF;
+
+    v_payload := v_payload || jsonb_build_object(
+      'stage', p_stage,
+      -- The last day with access: a second before the seat stops, as a Chicago date.
+      'last_day', to_char((LEAST(v_seat.ended_at, v_seat.ends_at) - interval '1 second')
+                            AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD'),
+      'own_plan_continues', v_own_plan);
+    v_expires := CASE WHEN p_stage <> 'ended' THEN v_seat.ends_at END;
     PERFORM public.emit_notification_event(
-      public.notification_event_id('program_joined', v_seat.id::text),
-      'program_joined',
-      v_seat.profile_id,
-      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
-                'profile_id', parent, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
-         FROM jsonb_array_elements(v_seat.parents) parent),
-      jsonb_build_object('student_display_name', COALESCE(v_seat.display_name, ''),
-                         'program_name', v_seat.name));
+      public.notification_event_id('program_seat_student', v_seat.id || ':' || p_stage),
+      'program_seat_student', v_seat.profile_id,
+      jsonb_build_array(jsonb_build_object(
+        'profile_id', v_seat.profile_id, 'channels', jsonb_build_array('in_app', 'email'))),
+      v_payload, v_expires);
+    PERFORM public.emit_notification_event(
+      public.notification_event_id('program_seat_parent', v_seat.id || ':' || p_stage),
+      'program_seat_parent', v_seat.profile_id, v_parents, v_payload, v_expires);
   END LOOP;
 END;
 $$;
@@ -13239,6 +13273,27 @@ CREATE FUNCTION public.program_seat_active(p_profile_id uuid) RETURNS boolean
        AND p.starts_at <= now()
        AND p.ends_at > now()
   );
+$$;
+
+
+--
+-- Name: program_seat_ended_notify(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.program_seat_ended_notify() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+BEGIN
+  -- G-12: a warning still waiting to be sent would arrive after this notice, with the old date.
+  UPDATE public.notification_events SET expires_at = now()
+   WHERE expires_at > now()
+     AND event_id IN (SELECT public.notification_event_id(t, NEW.id || ':' || s)
+                        FROM unnest(ARRAY['program_seat_student', 'program_seat_parent']) t,
+                             unnest(ARRAY['14', '7', '2']) s);
+  PERFORM public.emit_program_notices(NEW.program_id, 'ended', NEW.id);
+  RETURN NULL;
+END;
 $$;
 
 
@@ -21390,7 +21445,7 @@ CREATE TABLE public.notification_events (
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     expires_at timestamp with time zone,
-    CONSTRAINT notification_events_type_check CHECK ((event_type = ANY (ARRAY['guardian_linked'::text, 'guardian_unlinked'::text, 'full_length_week'::text, 'full_length_tomorrow'::text, 'exam_score_report_requested'::text, 'renewal_decision_requested'::text, 'qotd_daily'::text, 'study_plan_changed'::text, 'missed_plan_alert'::text, 'back_on_track'::text, 'guardian_daily_digest'::text, 'review_ask'::text, 'lifecycle_reminder_due'::text, 'lifecycle_diagnostic_unfinished'::text, 'lifecycle_pro_no_plan'::text, 'lifecycle_practising_free'::text, 'sat_week_before'::text, 'sat_day_after'::text, 'sat_scores_released'::text, 'email_gate_paused_notice'::text, 'email_gate_guardian_paused'::text, 'program_joined'::text])))
+    CONSTRAINT notification_events_type_check CHECK ((event_type = ANY (ARRAY['guardian_linked'::text, 'guardian_unlinked'::text, 'full_length_week'::text, 'full_length_tomorrow'::text, 'exam_score_report_requested'::text, 'renewal_decision_requested'::text, 'qotd_daily'::text, 'study_plan_changed'::text, 'missed_plan_alert'::text, 'back_on_track'::text, 'guardian_daily_digest'::text, 'review_ask'::text, 'lifecycle_reminder_due'::text, 'lifecycle_diagnostic_unfinished'::text, 'lifecycle_pro_no_plan'::text, 'lifecycle_practising_free'::text, 'sat_week_before'::text, 'sat_day_after'::text, 'sat_scores_released'::text, 'email_gate_paused_notice'::text, 'email_gate_guardian_paused'::text, 'program_joined'::text, 'program_seat_student'::text, 'program_seat_parent'::text])))
 );
 
 
@@ -26847,6 +26902,13 @@ CREATE TRIGGER profiles_set_age BEFORE INSERT OR UPDATE OF date_of_birth ON publ
 --
 
 CREATE TRIGGER profiles_zz_signup_attribution BEFORE INSERT OR UPDATE OF signup_channel, signup_campaign, date_of_birth, is_under_13 ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.profiles_signup_attribution_guard();
+
+
+--
+-- Name: program_members program_members_seat_ended_notify; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER program_members_seat_ended_notify AFTER UPDATE OF status ON public.program_members FOR EACH ROW WHEN (((new.member_type = 'student'::text) AND (old.status = 'active'::text) AND (new.status = 'ended'::text))) EXECUTE FUNCTION public.program_seat_ended_notify();
 
 
 --
@@ -32419,6 +32481,13 @@ REVOKE ALL ON FUNCTION public.profiles_marketing_consent_log() FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.program_seat_active(p_profile_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION program_seat_ended_notify(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.program_seat_ended_notify() FROM PUBLIC;
 
 
 --

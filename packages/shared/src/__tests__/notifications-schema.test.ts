@@ -30,7 +30,7 @@ describe("notifications schema", () => {
   // PR 2, 20261111000000, SCL-240).
   // The email send gate's five on 2026-11-02 (owner brief "Email send gate", 20261126000000,
   // SCL-263): the three SAT milestones and the two pause emails.
-  it("names exactly the twenty-one event types, in the CHECK's own order", () => {
+  it("names exactly the twenty-four event types, in the CHECK's own order", () => {
     expect([...NOTIFICATION_EVENT_TYPES]).toEqual([
       "guardian_linked",
       "guardian_unlinked",
@@ -54,6 +54,8 @@ describe("notifications schema", () => {
       "email_gate_paused_notice",
       "email_gate_guardian_paused",
       "program_joined",
+      "program_seat_student",
+      "program_seat_parent",
     ]);
   });
 

@@ -54,6 +54,7 @@ import {
   sendBillingEvent,
   type BillingEventOutcome,
 } from "../lifecycle-email";
+import { dispatchQueuedMessages } from "../notifications/dispatch";
 import { siteUrlFromEnv } from "../notifications/templates/index";
 import { digestId } from "./redact";
 import { logger } from "../../logger";
@@ -361,6 +362,58 @@ async function endExpiredProgramSeats(now: Date): Promise<number> {
   return (ended ?? []).length;
 }
 
+/**
+ * @spec [SCL-292; Program_View_Plan.md P2-6; contracts/notifications.contract.md §2.3; Karl,
+ *        2026-12-30] | @implemented [2026-12-30]
+ *
+ * plain English: tells the student and every linked parent that a program seat ends in 14, 7 or 2
+ * days, in the same bands as the card reminder, so a missed day is caught by the next run and each
+ * notice is written once per seat. Then sends what is waiting, including the "ended" notices the
+ * trigger on `program_members` wrote and any earlier send that failed.
+ */
+async function sendProgramSeatNotices(
+  now: Date,
+): Promise<{ sent: number; failed: number }> {
+  const { data, error } = await supabaseServer
+    .from("programs")
+    .select("id, ends_at")
+    .gt("ends_at", now.toISOString())
+    .lte(
+      "ends_at",
+      new Date(now.getTime() + LOOKAHEAD_DAYS * DAY_MS).toISOString(),
+    );
+  if (error) {
+    throw new Error(`billing lapse: program read failed: ${error.message}`);
+  }
+  for (const program of (data ?? []) as { id: string; ends_at: string }[]) {
+    const milestone = milestoneFor(
+      daysUntil(Date.parse(program.ends_at) / 1000, now),
+    );
+    if (milestone === null) continue;
+    const { error: writeError } = await supabaseServer.rpc(
+      "emit_program_notices",
+      { p_program_id: program.id, p_stage: String(milestone) },
+    );
+    if (writeError) {
+      throw new Error(
+        `billing lapse: program notices failed: ${writeError.message}`,
+      );
+    }
+  }
+  const student = await dispatchQueuedMessages({
+    eventType: "program_seat_student",
+    now,
+  });
+  const parent = await dispatchQueuedMessages({
+    eventType: "program_seat_parent",
+    now,
+  });
+  return {
+    sent: student.sent + parent.sent,
+    failed: student.failed + parent.failed,
+  };
+}
+
 export async function clearGrace(subscriptionId: string): Promise<void> {
   const { error } = await supabaseServer
     .from("entitlements")
@@ -665,6 +718,7 @@ export type BillingLapseJobSummary = {
     failed: number;
   };
   programSeatsEnded: number;
+  programSeatNotices: { sent: number; failed: number };
   graceBackfilled: number;
   deadlineCancelled: number;
   deadlineSelfCancelSkipped: number;
@@ -719,6 +773,7 @@ export async function runBillingLapseJob(
       failed: 0,
     },
     programSeatsEnded: 0,
+    programSeatNotices: { sent: 0, failed: 0 },
     graceBackfilled: 0,
     deadlineCancelled: 0,
     deadlineSelfCancelSkipped: 0,
@@ -736,13 +791,14 @@ export async function runBillingLapseJob(
   // 0. First, so neither a missing site address nor Stripe can stop it.
   try {
     summary.programSeatsEnded = await endExpiredProgramSeats(now);
+    summary.programSeatNotices = await sendProgramSeatNotices(now);
   } catch (err) {
     summary.errors += 1;
     summary.ok = false;
     logger.error(
       COMPONENT,
       "program_seats",
-      "Ending expired program seats failed",
+      "Ending program seats or sending their notices failed",
       undefined,
       { reason: err instanceof Error ? err.message : "unknown" },
     );
@@ -907,6 +963,7 @@ export async function runBillingLapseJob(
     ok: summary.ok,
     cardNeeded: summary.cardNeeded,
     programSeatsEnded: summary.programSeatsEnded,
+    programSeatNotices: summary.programSeatNotices,
     graceBackfilled: summary.graceBackfilled,
     deadlineCancelled: summary.deadlineCancelled,
     accessEnded: summary.accessEnded,

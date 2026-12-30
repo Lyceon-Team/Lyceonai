@@ -1266,6 +1266,7 @@ jobs:
             tests/ci/tutor-lapse-severance.pg.ci.test.ts \
             tests/ci/program-access.pg.ci.test.ts \
             tests/ci/program-join.pg.ci.test.ts \
+            tests/ci/program-seat-notices.pg.ci.test.ts \
             tests/ci/guardian-checkout.contract.test.ts \
             tests/ci/guardian-premium-fold.contract.test.ts \
             tests/ci/guardian-one-subscription-per-student.contract.test.ts \
@@ -1362,6 +1363,7 @@ jobs:
             --file tests/ci/tutor-lapse-severance.pg.ci.test.ts \
             --file tests/ci/program-access.pg.ci.test.ts \
             --file tests/ci/program-join.pg.ci.test.ts \
+            --file tests/ci/program-seat-notices.pg.ci.test.ts \
             --file tests/ci/guardian-checkout.contract.test.ts \
             --file tests/ci/guardian-premium-fold.contract.test.ts \
             --file tests/ci/guardian-one-subscription-per-student.contract.test.ts \
