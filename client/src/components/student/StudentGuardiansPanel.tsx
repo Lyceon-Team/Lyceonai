@@ -16,7 +16,7 @@
 import { useState } from "react";
 import { formatDate } from "@/lib/format-date";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Modal, ModalClose } from "@/components/student-ui";
+import { ClampedLabel, Modal, ModalClose } from "@/components/student-ui";
 import { Button } from "@/components/ui/button";
 import { csrfFetch } from "@/lib/csrf";
 import {
@@ -246,12 +246,12 @@ export function StudentGuardiansPanel({
 
       {program && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-lyc-rule pt-4"
+          className="group flex flex-wrap items-center justify-between gap-3 border-t border-lyc-rule pt-4"
           data-testid="student-program"
         >
           <div>
             <p className="m-0 text-[17px] font-semibold text-lyc-ink">
-              {program.name}
+              <ClampedLabel text={program.name} />
             </p>
             <p className="m-0 text-lyc-meta-lg text-lyc-muted">
               Your program. Its staff can see your progress.
