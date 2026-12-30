@@ -18,7 +18,8 @@
 --   * emit_program_notices: a linked parent is told when their student joins, in the same
 --     transaction, once. The student and every actively linked parent are told 14, 7 and 2 days
 --     before a seat ends (called by the daily billing-lapse job; not while the student's own plan
---     runs) and once when it has ended.
+--     runs) and once when it has ended. programs.parent_emails_enabled = false keeps a parent's
+--     seat-ending notices in the app only.
 --   * The trigger on program_members writes the "ended" notice however a seat ends: the daily job,
 --     the owner's file, the student leaving, staff, or joining the next program.
 --
@@ -32,6 +33,7 @@
 --   DROP TRIGGER IF EXISTS program_members_seat_ended_notify ON public.program_members;
 --   DROP FUNCTION IF EXISTS public.program_seat_ended_notify();
 --   DROP FUNCTION IF EXISTS public.emit_program_notices(uuid, text, uuid);
+--   ALTER TABLE public.programs DROP COLUMN IF EXISTS parent_emails_enabled;
 --   (then re-run the CHECK and email_category of 20261126000000)
 -- ---------------------------------------------------------------------------
 
@@ -198,6 +200,10 @@ BEGIN
 END;
 $fn$;
 
+-- P2-7: off means a parent gets the seat-ending notices in the app only. Set by the owner file.
+ALTER TABLE public.programs
+  ADD COLUMN parent_emails_enabled boolean NOT NULL DEFAULT true;
+
 -- The one writer of a program's notices, in the caller's transaction. Source id = seat + stage, so
 -- a repeat writes nothing. Parents are read from guardian_links itself, not from the access gate,
 -- which stops answering for a seat that has ended.
@@ -223,7 +229,7 @@ BEGIN
     RAISE EXCEPTION 'emit_program_notices: unknown stage %', p_stage USING ERRCODE = '22023';
   END IF;
   FOR v_seat IN
-    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at,
+    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at, p.parent_emails_enabled,
            COALESCE(s.display_name, '') AS display_name
       FROM public.program_members m
       JOIN public.programs p ON p.id = m.program_id
@@ -235,7 +241,9 @@ BEGIN
     CONTINUE WHEN v_own_plan AND p_stage IN ('14', '7', '2');
 
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
-             'profile_id', g.id, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+             'profile_id', g.id, 'channels',
+             CASE WHEN p_stage = 'joined' OR v_seat.parent_emails_enabled
+                  THEN jsonb_build_array('in_app', 'email') ELSE jsonb_build_array('in_app') END)), '[]'::jsonb)
       INTO v_parents
       FROM public.profiles g
      WHERE g.deleted_at IS NULL

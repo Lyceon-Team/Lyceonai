@@ -18,8 +18,12 @@
 -- Print a code:
 --   node --import tsx -e 'import("./server/lib/student-link-code.ts").then((m) => console.log(m.generateStudentLinkCode()))'
 -- Create: psql "$DATABASE_URL" -v name='Program name' -v code=ABC234 -v seat_limit=30 \
---           -v starts_at=2027-01-04 -v ends_at=2027-06-05 -v lisa_enabled=true \
+--           -v starts_at='2027-01-04 00:00 America/Chicago' \
+--           -v ends_at='2027-06-05 23:59 America/Chicago' -v lisa_enabled=true \
 --           -v staff_emails='one@example.org, two@example.org' -f scripts/ops/program-create.sql
+--         Give both dates a time and a zone: a bare date is midnight in the database's zone, which
+--         is the evening before in Chicago. Add -v parent_emails_enabled=false to tell parents a
+--         seat is ending in the app only (default: true).
 -- End:    psql "$DATABASE_URL" -v end_code=ABC234 -f scripts/ops/program-create.sql
 -- ===========================================================================
 \set ON_ERROR_STOP on
@@ -51,13 +55,19 @@ END $$;
 
 \else
 
+\if :{?parent_emails_enabled}
+\else
+\set parent_emails_enabled true
+\endif
+
 SELECT set_config('program.code', :'code', true),
        set_config('program.name', :'name', true),
        set_config('program.staff_emails', :'staff_emails', true) \g /dev/null
 
-INSERT INTO public.programs (name, code, seat_limit, starts_at, ends_at, lisa_enabled)
+INSERT INTO public.programs (name, code, seat_limit, starts_at, ends_at, lisa_enabled,
+                             parent_emails_enabled)
 VALUES (:'name', :'code', :'seat_limit'::integer, :'starts_at'::timestamptz,
-        :'ends_at'::timestamptz, :'lisa_enabled'::boolean)
+        :'ends_at'::timestamptz, :'lisa_enabled'::boolean, :'parent_emails_enabled'::boolean)
 ON CONFLICT (code) DO NOTHING;
 
 DO $$
@@ -98,6 +108,7 @@ END $$;
 
 -- What is there now, for the owner to read before closing the window.
 SELECT p.name, p.code, p.seat_limit, p.starts_at, p.ends_at, p.lisa_enabled,
+       p.parent_emails_enabled,
        count(m.id) FILTER (WHERE m.status = 'active' AND m.member_type = 'staff')   AS staff,
        count(m.id) FILTER (WHERE m.status = 'active' AND m.member_type = 'student') AS students
   FROM public.programs p

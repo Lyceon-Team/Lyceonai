@@ -8010,7 +8010,7 @@ BEGIN
     RAISE EXCEPTION 'emit_program_notices: unknown stage %', p_stage USING ERRCODE = '22023';
   END IF;
   FOR v_seat IN
-    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at,
+    SELECT m.id, m.profile_id, m.ended_at, p.name, p.ends_at, p.parent_emails_enabled,
            COALESCE(s.display_name, '') AS display_name
       FROM public.program_members m
       JOIN public.programs p ON p.id = m.program_id
@@ -8022,7 +8022,9 @@ BEGIN
     CONTINUE WHEN v_own_plan AND p_stage IN ('14', '7', '2');
 
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
-             'profile_id', g.id, 'channels', jsonb_build_array('in_app', 'email'))), '[]'::jsonb)
+             'profile_id', g.id, 'channels',
+             CASE WHEN p_stage = 'joined' OR v_seat.parent_emails_enabled
+                  THEN jsonb_build_array('in_app', 'email') ELSE jsonb_build_array('in_app') END)), '[]'::jsonb)
       INTO v_parents
       FROM public.profiles g
      WHERE g.deleted_at IS NULL
@@ -21781,6 +21783,7 @@ CREATE TABLE public.programs (
     ends_at timestamp with time zone NOT NULL,
     lisa_enabled boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    parent_emails_enabled boolean DEFAULT true NOT NULL,
     CONSTRAINT programs_code_format CHECK ((code ~ '^[2-9A-HJKMNP-Z]{6}$'::text)),
     CONSTRAINT programs_ends_after_start CHECK ((ends_at > starts_at)),
     CONSTRAINT programs_name_check CHECK ((btrim(name) <> ''::text)),

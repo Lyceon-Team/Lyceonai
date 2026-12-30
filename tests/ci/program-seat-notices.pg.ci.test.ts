@@ -18,6 +18,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { execFileSync } from "node:child_process";
 import type { Client } from "pg";
 import { makePgSupabase, PG_AVAILABLE } from "../helpers/pg-supabase";
 import {
@@ -35,6 +36,7 @@ import {
   STUDENT_TWO,
 } from "./program.pg-harness";
 
+const DB_NAME = "program_seat_notices_ci";
 let pg: Client;
 vi.mock("../../apps/api/src/lib/supabase-server", () => ({
   get supabaseServer() {
@@ -129,7 +131,7 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
     process.env.NOTIFICATION_FROM_EMAIL = "notifications@send.lyceon.test";
     process.env.NOTIFICATION_TRACKED_FROM_EMAIL = "notifications@lyceon.test";
     process.env.PUBLIC_SITE_URL = "https://lyceon.test";
-    pg = await setupProgramDb("program_seat_notices_ci");
+    pg = await setupProgramDb(DB_NAME);
     // Quiet since before launch: the email gate pauses this parent.
     await pg.query(
       `UPDATE public.profiles SET created_at = '2026-09-01' WHERE id = $1`,
@@ -346,6 +348,64 @@ describe.skipIf(!PG_AVAILABLE)("seat-ending notices → real PG", () => {
       }
       expect(await runJob()).toMatchObject({ ok: true, errors: 0 });
       expect(await notices()).toEqual(allFour("7"));
+    });
+  });
+
+  describe("P2-7: programs.parent_emails_enabled", () => {
+    it("is on unless the owner turns it off", async () => {
+      const r = await pg.query(
+        `SELECT parent_emails_enabled AS on FROM public.programs WHERE id = $1`,
+        [PROGRAM],
+      );
+      expect(r.rows).toEqual([{ on: true }]);
+    });
+
+    it("off: the parent is told in the app only, the student still gets both, and joining still emails", async () => {
+      await pg.query(
+        `UPDATE public.programs SET parent_emails_enabled = false WHERE id = $1`,
+        [PROGRAM],
+      );
+      await linkParent(pg, PARENT, STUDENT);
+      await claim();
+      expect(
+        (await messages(pg, "program_joined")).map((m) => m.channel).sort(),
+      ).toEqual(["email", "in_app"]);
+      const withoutParentEmail = (stage: string): string[] =>
+        allFour(stage).filter((n) => !n.includes("parent email"));
+      await endsAt(inDays(7));
+      await runJob();
+      expect(await notices()).toEqual(withoutParentEmail("7"));
+      await endsAt(inDays(0));
+      await runJob();
+      expect(await notices()).toEqual(
+        [...withoutParentEmail("7"), ...withoutParentEmail("ended")].sort(),
+      );
+    });
+
+    it("the owner file sets it, defaults it to on, and shows it", () => {
+      const create = (code: string, extra: string[]): string =>
+        execFileSync(
+          "psql",
+          [
+            ...["name=Owner made", `code=${code}`, "seat_limit=5"],
+            ...["starts_at=2027-01-04", "ends_at=2027-06-05 23:59 America/Chicago"],
+            ...["lisa_enabled=true", `staff_emails=${emailOf(PARENT)}`, ...extra],
+          ]
+            .flatMap((v) => ["-v", v])
+            .concat(["-f", "scripts/ops/program-create.sql"]),
+          {
+            encoding: "utf8",
+            env: { ...process.env, PGDATABASE: DB_NAME },
+          },
+        );
+      const shown = (out: string): string | undefined => {
+        const rows = out.split("\n").filter((l) => l.includes("|"));
+        const cells = (l: string): string[] => l.split("|").map((c) => c.trim());
+        const at = cells(rows[0] ?? "").indexOf("parent_emails_enabled");
+        return cells(rows[1] ?? "")[at];
+      };
+      expect(shown(create("QQQ222", []))).toBe("t");
+      expect(shown(create("QQQ333", ["parent_emails_enabled=false"]))).toBe("f");
     });
   });
 });
