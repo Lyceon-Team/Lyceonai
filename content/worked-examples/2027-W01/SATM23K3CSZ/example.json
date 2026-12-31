@@ -1,0 +1,108 @@
+{
+  "question_id": "SATM23K3CSZ",
+  "skill_code": "Area and Volume",
+  "post_on": "2027-01-09",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "Take a cone out of a cylinder. How much is left?",
+    "voice": "Most people stop at the cone's volume. Would you?"
+  },
+  "question_voice": "A cylinder with a matching cone carved out of it, and we want what's left over.",
+  "signature_move": "Write the formula first, then substitute before you compute.",
+  "steps": [
+    {
+      "notepad": "cylinder: V = π(7²)(10) = 490π",
+      "voice": "Start with the cylinder. Pi times forty-nine times ten. Four ninety pi."
+    },
+    {
+      "notepad": "cone: V = ⅓π(7²)(10) = 490π/3",
+      "voice": "A cone on the same base and height is exactly a third of that."
+    },
+    {
+      "notepad": "490π − 490π/3",
+      "voice": "What's left is the cylinder minus the cone."
+    },
+    {
+      "notepad": "= ⅔ × 490π = 980π/3",
+      "voice": "Taking away a third leaves two thirds. Nine eighty pi over three."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 980π/3",
+    "voice": "Nine eighty pi over three. That's B. Quick check: add the cone back, and four ninety thirds plus nine eighty thirds is the whole four ninety pi."
+  },
+  "trap": {
+    "summary": "Answering with the cone's volume, 490π/3 (A), the piece that was removed instead of what remains.",
+    "notepad": [
+      "490π/3 → A ✗",
+      "that's the cone you took out",
+      "⅔ of 490π = 980π/3 ✓"
+    ],
+    "voice": "The trap is stopping at four ninety pi over three. That's the cone, the part that got thrown away. The question wants what's still there."
+  },
+  "check": "π(49)(10) = 490π; ⅓(490π) = 490π/3; 490π − 490π/3 = 980π/3.",
+  "takeaway": "Same base and height: a cone is a third of the cylinder, so two thirds remain.",
+  "figure": {
+    "box": {
+      "x": [
+        -10,
+        13
+      ],
+      "y": [
+        -5,
+        14
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "cylinder",
+        "base": [
+          0,
+          0
+        ],
+        "r": 7,
+        "h": 10,
+        "ry": 2.2
+      },
+      {
+        "kind": "segment",
+        "from": [
+          0,
+          0
+        ],
+        "to": [
+          7,
+          0
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "7",
+        "at": [
+          3.5,
+          -3.5
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "10",
+        "at": [
+          9.6,
+          5
+        ]
+      },
+      {
+        "kind": "cone",
+        "base": [
+          0,
+          0
+        ],
+        "r": 7,
+        "h": 10,
+        "ry": 2.2,
+        "when": "step-2"
+      }
+    ]
+  }
+}
