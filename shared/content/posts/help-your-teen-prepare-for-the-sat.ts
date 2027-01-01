@@ -7,7 +7,8 @@
  * plain English: what a parent can do without tutoring, in calendar order for the Mar 6 test:
  * pick a date, accommodations by Jan 15, registration by Feb 19 in the student's own account, the
  * device (30 days before Mar 6 is Feb 4), a practice routine, a second practice test two weeks
- * out (Feb 20) and test week (exam setup Mar 1–5). 59 days before the test (Jan 6 → Mar 6:
+ * out (Feb 20) and test week (exam setup Mar 1–5; at the center on test morning, 30 minutes early,
+ * for a device College Board lends). 59 days before the test (Jan 6 → Mar 6:
  * 25 + 28 + 6 = 59); Jan 15 is 9 days away. Plan's hook-bank angle: Time-poor helper; framing
  * only, no hook copy and no Lyceon claim. Every fact is College Board's; the weekly
  * check-in questions are our own suggestion and say so.
@@ -73,7 +74,10 @@ const post: ScheduledPostSpec = {
               ],
               ["February 19", "Your teen has registered"],
               ["February 20", "They take a second full practice test"],
-              ["March 1 to 5", "They complete exam setup in Bluebook"],
+              [
+                "March 1 to 5",
+                "They complete exam setup in Bluebook, unless College Board is lending them a device. Then setup happens at the test center on March 6",
+              ],
             ],
             note: "February 4 is 30 days before the test and February 20 is two weeks before it.",
             sources: [
@@ -82,6 +86,7 @@ const post: ScheduledPostSpec = {
               CB_SAT_DATES,
               CB_PARENT_GUIDE,
               CB_DEVICE_READINESS,
+              CB_WHAT_TO_EXPECT,
             ],
           },
           {
@@ -199,6 +204,11 @@ const post: ScheduledPostSpec = {
               CB_PARENT_GUIDE,
               CB_WHAT_TO_EXPECT,
             ],
+          },
+          {
+            type: "p",
+            text: "Test day works differently if College Board is lending your teen a device. There's no setup to do at home and no ticket to pack. The device will be waiting at the test center. Your teen should arrive at 7:15 AM, 30 minutes before the usual check-in, to pick it up, sign in, complete exam setup and get the ticket.",
+            sources: [CB_DEVICE_LENDING, CB_WHAT_TO_EXPECT],
           },
           {
             type: "p",
