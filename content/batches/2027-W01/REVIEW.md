@@ -121,7 +121,11 @@ changed, or why not. One revision round: an item still not approved is carried t
 
 | Item | Finding | Response | Commit |
 | --- | --- | --- | --- |
-| `slug` | The finding. | Fixed: what changed. | abc1234 |
+| `sat-command-of-evidence-questions` | R11: head CI red on two links in other posts (Yahoo 404, College Navigator timeout). No content defect. | Fixed, no change to this post. The 404 is the Yahoo copy of a LiveNOW from FOX story cited by `college-board-security-incident`. The same swap to the outlet's own page was already merged into `cleanup` in #1575 but hasn't reached `main` or `social`, so that commit is cherry-picked here. The new page was read 2027-01-01 and carries what the post cites it for. College Navigator answered this time. Gates re-run 2027-01-01: build, `gate:seo-output`, the four content vitest files (89 passed), Vale (33 posts, 0 errors) and lychee (85 links, 84 OK, 0 errors, 1 excluded). | ad42a17b |
+| `help-your-teen-prepare-for-the-sat` | R3: qualify the March 1 to 5 setup row and the test-week instructions for a device on loan from College Board. R11: same red CI. | Fixed: the setup row now says that with a loaned device, setup waits until March 6 at the test center. A new paragraph under the test-week list says there is no setup at home and no ticket to pack, and to be there at 7:15 AM, 30 minutes before the usual check-in. Source: the What to Expect page, "7:15 a.m.: Students using a loaned College Board testing device arrive at the test center", and Device Lending step 4; both quotes are in the claim inventory. R11: fixed as in the row above. | 99eb1636, 0248209d, ad42a17b |
+| `sat-percentage-problems` | R11: same red CI. No content defect. | Fixed as in the first row; no change to this post. | ad42a17b |
+
+2027-01-01: `Content batch checks` stays red on this pull request, for two reasons outside these three posts. In ready mode `scripts/content/check-batch-pr.ts` reads the source table in section 2 as verdict rows and reports 26 problems (its header, its separator and S1 to S24), as it did for 2026-W53. The link fix also touches `college-board-security-incident`, which brings back the known 2026-W48 record mismatch described in the 2026-W50 record: that post's date is in 2026-W49, and the 2026-W48 record has no row or verdict for it. Section 2 is Codex's to change and the 2026-W48 record waits on Karl.
 
 ## 4. Karl decision
 
