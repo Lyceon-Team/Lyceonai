@@ -42,6 +42,9 @@ import hardestSatMathProblems from "./hardest-sat-math-problems";
 import doCollegesRequireTheSat from "./do-colleges-require-the-sat";
 import satSchoolDay from "./sat-school-day";
 import satInferenceQuestions from "./sat-inference-questions";
+import satCommandOfEvidenceQuestions from "./sat-command-of-evidence-questions";
+import helpYourTeenPrepareForTheSat from "./help-your-teen-prepare-for-the-sat";
+import satPercentageProblems from "./sat-percentage-problems";
 
 export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W43
@@ -85,4 +88,8 @@ export const SCHEDULED_POST_SPECS: ReadonlyArray<ScheduledPostSpec | null> = [
   // 2026-W53
   satSchoolDay,
   satInferenceQuestions,
+  // 2027-W01
+  satCommandOfEvidenceQuestions,
+  helpYourTeenPrepareForTheSat,
+  satPercentageProblems,
 ];

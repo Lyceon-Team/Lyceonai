@@ -583,3 +583,12 @@ export const BIGFUTURE_FEE_WAIVERS: Source = {
   label: "College Board BigFuture: fee waivers and reductions",
   url: "https://bigfuture.collegeboard.org/for-parents/planning-for-college/fee-waivers-reductions",
 };
+
+// Content pipeline sources (batch 2027-W01). Fetched on 2026-12-30 and the quoted text found on
+// it; the quotes are in the claim inventory's "Content pipeline sources (batch 2027-W01)" table.
+
+/** The parent guide: practice two months out, 15–30 minutes a day, a second test two weeks out, test week and test day. */
+export const CB_PARENT_GUIDE: Source = {
+  label: "College Board: Parent/Caregiver Guide to the SAT",
+  url: "https://satsuite.collegeboard.org/media/pdf/a-parents-guide-getting-your-teen-ready-for-the-sat.pdf",
+};
