@@ -76,7 +76,7 @@ const post: ScheduledPostSpec = {
               ["February 20", "They take a second full practice test"],
               [
                 "March 1 to 5",
-                "They complete exam setup in Bluebook, unless College Board is lending them a device. Then setup happens at the test center on March 6",
+                "Exam setup in Bluebook. With a device on loan from College Board, this waits until March 6 at the test center",
               ],
             ],
             note: "February 4 is 30 days before the test and February 20 is two weeks before it.",
@@ -207,7 +207,7 @@ const post: ScheduledPostSpec = {
           },
           {
             type: "p",
-            text: "Test day works differently if College Board is lending your teen a device. There's no setup to do at home and no ticket to pack. The device will be waiting at the test center. Your teen should arrive at 7:15 AM, 30 minutes before the usual check-in, to pick it up, sign in, complete exam setup and get the ticket.",
+            text: "Test day works differently if College Board is lending your teen a device. There's no setup to do at home and no ticket to pack. The device will be waiting at the test center. Plan to be there at 7:15 AM, 30 minutes before the usual check-in. Your teen signs in on the device and completes exam setup there, which creates the ticket.",
             sources: [CB_DEVICE_LENDING, CB_WHAT_TO_EXPECT],
           },
           {
