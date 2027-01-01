@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM29NT7GE",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2027-01-10",
+  "hook": {
+    "type": "puzzle",
+    "line": "p(2) = 75 and p(5) = 9375. What's p(0)?",
+    "voice": "Here's a puzzle. Two outputs, and you have to run it backwards. Can you?"
+  },
+  "question_voice": "An exponential function where we know two outputs and want the starting value.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "p(5) ÷ p(2) = b³",
+      "voice": "Divide the later value by the earlier one. Three steps apart, so that's b cubed."
+    },
+    {
+      "notepad": "9375 ÷ 75 = 125 = 5³ → b = 5",
+      "voice": "Ninety-three seventy-five over seventy-five is one twenty-five. That's five cubed, so b is five."
+    },
+    {
+      "notepad": "p(2) = a · 5² = 25a = 75",
+      "voice": "Now use the two. a times twenty-five is seventy-five."
+    },
+    {
+      "notepad": "a = 3 = p(0)",
+      "voice": "So a is three, and a is exactly the value at zero."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 3",
+    "voice": "Three. That's B. Quick check: three times twenty-five is seventy-five, and three times five to the fifth is ninety-three seventy-five."
+  },
+  "trap": {
+    "summary": "Stepping back only once, 75 ÷ 5 = 15 = p(1), and choosing D.",
+    "notepad": [
+      "75 ÷ 5 = 15 → D ✗",
+      "that's p(1), one step back",
+      "75 ÷ 5² = 3 ✓"
+    ],
+    "voice": "The trap is dividing by five just once and getting fifteen. That's only one step back from two. You need two steps to get to zero."
+  },
+  "check": "p(x) = 3 · 5^x: p(2) = 75, p(5) = 3 × 3125 = 9375, p(0) = 3.",
+  "takeaway": "Divide two outputs to get b, then work back to x = 0 to find a."
+}

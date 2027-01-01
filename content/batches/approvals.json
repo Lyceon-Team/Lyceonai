@@ -96,5 +96,12 @@
     "pr": 1569,
     "mergedBy": "kingk237",
     "mergeSha": "60da8ff25d8ae075c748f4cef3c0fef2bd6c10b3"
+  },
+  "2027-W01": {
+    "by": "Karl",
+    "date": "2027-01-01",
+    "pr": 1577,
+    "mergedBy": "kingk237",
+    "mergeSha": "ed6faba6d98a1213208394b9fc71a72a9611da76"
   }
 }

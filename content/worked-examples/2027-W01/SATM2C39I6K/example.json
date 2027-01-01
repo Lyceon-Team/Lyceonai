@@ -1,0 +1,156 @@
+{
+  "question_id": "SATM2C39I6K",
+  "skill_code": "Right Triangles and Trigonometry",
+  "post_on": "2027-01-07",
+  "hook": {
+    "type": "puzzle",
+    "line": "A cosine and an area, but no sides. How long is the hypotenuse?",
+    "voice": "Here's a puzzle. No side lengths at all. Can you still find one?"
+  },
+  "question_voice": "A right triangle where we know one cosine and the area, and we're after the longest side.",
+  "signature_move": "Label the sides from the angle: opposite, adjacent, hypotenuse. Then pick the ratio (SOH CAH TOA).",
+  "steps": [
+    {
+      "notepad": "cos M = adj/hyp = 20/29",
+      "voice": "Stand at M. Cosine is adjacent over hypotenuse, so M P is twenty parts and M N is twenty-nine."
+    },
+    {
+      "notepad": "29² − 20² = 441 = 21²",
+      "voice": "The other leg: twenty-nine squared minus twenty squared is four forty-one. That's twenty-one squared."
+    },
+    {
+      "notepad": "½(20k)(21k) = 210k² = 840",
+      "voice": "The legs are twenty k and twenty-one k. Half their product is two ten k squared."
+    },
+    {
+      "notepad": "k² = 4 → k = 2",
+      "voice": "So k squared is four, and k is two."
+    },
+    {
+      "notepad": "MN = 29 × 2 = 58",
+      "voice": "The hypotenuse is twenty-nine parts. Fifty-eight."
+    }
+  ],
+  "answer": {
+    "letter": "D",
+    "notepad": "Answer: D) 58",
+    "voice": "Fifty-eight. That's D. Quick check: the legs are forty and forty-two, and half of forty times forty-two is eight forty."
+  },
+  "trap": {
+    "summary": "Taking the 29 from the ratio as the hypotenuse itself, and choosing A, without scaling to the area.",
+    "notepad": [
+      "29 → A ✗",
+      "20 and 21 give area 210, not 840",
+      "k = 2 → 58 ✓"
+    ],
+    "voice": "The trap is grabbing twenty-nine straight from the cosine. That's just the ratio. A triangle with those sides only has area two ten, so it has to be scaled up."
+  },
+  "check": "MP = 40, NP = 42, MN = 58: 40² + 42² = 1600 + 1764 = 3364 = 58²; ½(40)(42) = 840; cos M = 40/58 = 20/29.",
+  "takeaway": "A trig ratio gives the shape. Use the area or perimeter to find the scale.",
+  "figure": {
+    "box": {
+      "x": [
+        -9,
+        50
+      ],
+      "y": [
+        -7,
+        49
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            0,
+            42
+          ]
+        ]
+      },
+      {
+        "kind": "right_angle",
+        "vertex": [
+          0,
+          0
+        ],
+        "a": [
+          3,
+          0
+        ],
+        "b": [
+          0,
+          3
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "P",
+        "at": [
+          -4,
+          -4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "M",
+        "at": [
+          44,
+          -4
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "N",
+        "at": [
+          -4,
+          45
+        ]
+      },
+      {
+        "kind": "label",
+        "text": "20k",
+        "at": [
+          20,
+          -4.5
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "29k",
+        "at": [
+          24,
+          24
+        ],
+        "when": "step-1"
+      },
+      {
+        "kind": "label",
+        "text": "21k",
+        "at": [
+          -6,
+          21
+        ],
+        "when": "step-2"
+      },
+      {
+        "kind": "label",
+        "text": "58",
+        "at": [
+          28,
+          28
+        ],
+        "when": "answer"
+      }
+    ]
+  }
+}

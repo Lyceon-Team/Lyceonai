@@ -1,0 +1,46 @@
+{
+  "question_id": "SATM2QA7X3N",
+  "skill_code": "Ratios, Rates, Proportional Relationships, and Units",
+  "post_on": "2027-01-04",
+  "hook": {
+    "type": "obvious_answer_trap",
+    "line": "49 mph, then 35 mph. What's the average speed for the whole route?",
+    "voice": "Most people just average the two speeds. Would you?"
+  },
+  "question_voice": "A truck drives two stretches at two different speeds, and we want its speed for the whole trip.",
+  "signature_move": "Weight each part by its share, then add.",
+  "steps": [
+    {
+      "notepad": "147 ÷ 49 = 3 hours",
+      "voice": "First stretch. One forty-seven miles at forty-nine an hour takes three hours."
+    },
+    {
+      "notepad": "140 ÷ 35 = 4 hours",
+      "voice": "Second stretch. One forty at thirty-five an hour takes four hours."
+    },
+    {
+      "notepad": "287 miles ÷ 7 hours",
+      "voice": "Average speed is total distance over total time. Two eighty-seven miles in seven hours."
+    },
+    {
+      "notepad": "287 ÷ 7 = 41",
+      "voice": "That's forty-one miles an hour."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 41",
+    "voice": "Forty-one. That's B. Quick check: three sevenths of forty-nine is twenty-one, four sevenths of thirty-five is twenty, and those add to forty-one."
+  },
+  "trap": {
+    "summary": "Averaging the two speeds, (49 + 35) ÷ 2 = 42, and choosing C, when the truck spends more time at 35.",
+    "notepad": [
+      "(49 + 35) ÷ 2 = 42 → C ✗",
+      "4 of the 7 hours are at 35",
+      "287 ÷ 7 = 41 ✓"
+    ],
+    "voice": "The trap is averaging forty-nine and thirty-five to get forty-two. The truck spends more hours at the slower speed, so the real average sits closer to thirty-five."
+  },
+  "check": "147/49 = 3 h, 140/35 = 4 h; 287/7 = 41; (3/7)(49) + (4/7)(35) = 21 + 20 = 41.",
+  "takeaway": "Average speed is total distance over total time, never the average of the speeds."
+}

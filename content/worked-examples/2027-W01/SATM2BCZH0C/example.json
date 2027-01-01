@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2BCZH0C",
+  "skill_code": "Nonlinear Functions",
+  "post_on": "2027-01-08",
+  "hook": {
+    "type": "challenge",
+    "line": "g(x) = f(x + 6) − 9. What's the lowest value g reaches?",
+    "voice": "I bet you can do this without plugging in a single x plus six. Want to try?"
+  },
+  "question_voice": "One quadratic gets shifted to make a new function, and we want its lowest point.",
+  "signature_move": "Find the vertex: x = −b ÷ 2a, then plug it back in.",
+  "steps": [
+    {
+      "notepad": "Desmos: graph g, tap the minimum",
+      "voice": "Fastest way: type f and g into Desmos, graph g, and tap the bottom of the curve."
+    },
+    {
+      "notepad": "f's vertex: x = 20 ÷ 4 = 5",
+      "voice": "By hand, find the bottom of f first. Negative b over two a gives five."
+    },
+    {
+      "notepad": "f(5) = 50 − 100 + 53 = 3",
+      "voice": "Plug in five. Fifty, minus a hundred, plus fifty-three. The lowest value of f is three."
+    },
+    {
+      "notepad": "x + 6: slides left, min stays 3",
+      "voice": "The plus six inside just slides the graph sideways. The lowest height doesn't change."
+    },
+    {
+      "notepad": "3 − 9 = −6",
+      "voice": "The minus nine outside drops everything nine. So three becomes negative six."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) −6",
+    "voice": "Negative six. That's B. Quick check: g at negative one is f of five minus nine, and that's three minus nine."
+  },
+  "trap": {
+    "summary": "Stopping at the minimum of f, 3, and choosing A, without the − 9 outside.",
+    "notepad": [
+      "3 → A ✗",
+      "that's f's lowest, not g's",
+      "3 − 9 = −6 ✓"
+    ],
+    "voice": "The trap is stopping at three. That's the lowest point of f. The minus nine moves g down, so its lowest point is nine lower."
+  },
+  "check": "g(−1) = f(5) − 9 = 3 − 9 = −6; f(x) = 2(x − 5)² + 3, so g(x) = 2(x + 1)² − 6.",
+  "takeaway": "A shift inside moves the graph sideways; only a shift outside changes the minimum."
+}

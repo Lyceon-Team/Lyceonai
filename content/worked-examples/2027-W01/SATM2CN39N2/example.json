@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2CN39N2",
+  "skill_code": "Linear Inequalities in One or Two Variables",
+  "post_on": "2027-01-06",
+  "hook": {
+    "type": "contrarian",
+    "line": "Two inequalities, one window. How many integers fit inside it?",
+    "voice": "Hot take: the solving is easy, and the counting is where it goes wrong. Want to see?"
+  },
+  "question_voice": "Two conditions on x, and we're counting the whole numbers that pass both.",
+  "signature_move": "Solve it like an equation; flip the sign when you multiply or divide by a negative.",
+  "steps": [
+    {
+      "notepad": "4x + 12 − 7 < 2x + 19",
+      "voice": "Distribute the four first."
+    },
+    {
+      "notepad": "4x + 5 < 2x + 19",
+      "voice": "Twelve minus seven is five."
+    },
+    {
+      "notepad": "2x < 14 → x < 7",
+      "voice": "Take two x from both sides, then fourteen over two. x is less than seven."
+    },
+    {
+      "notepad": "−2 < x < 7",
+      "voice": "Put it with the other condition. x sits strictly between negative two and seven."
+    },
+    {
+      "notepad": "−1, 0, 1, 2, 3, 4, 5, 6",
+      "voice": "Neither end counts, so it runs from negative one up to six."
+    }
+  ],
+  "answer": {
+    "letter": "B",
+    "notepad": "Answer: B) 8",
+    "voice": "Eight. That's B. Quick check: six minus negative one is seven, plus one for counting both ends of that list, is eight."
+  },
+  "trap": {
+    "summary": "Counting an endpoint, −2 or 7, that the strict signs leave out, and choosing C, 9.",
+    "notepad": [
+      "−2 through 6 → 9 → C ✗",
+      "< and > leave out −2 and 7",
+      "−1 through 6 → 8 ✓"
+    ],
+    "voice": "The trap is counting negative two or seven. Both signs are strict, so neither end is allowed, and you end up one too many with nine."
+  },
+  "check": "x = 6: 4(9) − 7 = 29 < 31; x = 7: 33 < 33 is false; integers −1 to 6 make 8.",
+  "takeaway": "Strict signs leave the endpoints out. Count the list you actually wrote."
+}

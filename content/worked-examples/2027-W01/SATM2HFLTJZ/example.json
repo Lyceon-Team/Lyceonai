@@ -1,0 +1,50 @@
+{
+  "question_id": "SATM2HFLTJZ",
+  "skill_code": "Nonlinear Equations in One Variable and Systems of Equations in Two Variables",
+  "post_on": "2027-01-05",
+  "hook": {
+    "type": "speed",
+    "line": "y = 2x² − 7x + 3 meets y = 3x − 5. Product of the y-coordinates?",
+    "voice": "Think you can get this faster than I can factor it? Let's see."
+  },
+  "question_voice": "A curve and a straight line, and we want the heights where they meet, multiplied together.",
+  "signature_move": "Set the two equations equal and solve, or graph both and count where they cross.",
+  "steps": [
+    {
+      "notepad": "Desmos: tap both crossings",
+      "voice": "Fastest way: put both into Desmos and tap the two crossing points. You can read the heights right off."
+    },
+    {
+      "notepad": "2x² − 7x + 3 = 3x − 5",
+      "voice": "By hand, set the two right sides equal."
+    },
+    {
+      "notepad": "x² − 5x + 4 = 0",
+      "voice": "Move everything over and divide by two. x squared minus five x plus four."
+    },
+    {
+      "notepad": "(x − 1)(x − 4) = 0 → x = 1, 4",
+      "voice": "It factors, so x is one or four."
+    },
+    {
+      "notepad": "y = −2 and y = 7",
+      "voice": "Use the line for the heights. Negative two, and seven."
+    }
+  ],
+  "answer": {
+    "letter": "C",
+    "notepad": "Answer: C) −14",
+    "voice": "Negative two times seven is negative fourteen. That's C. Quick check: the parabola also gives negative two at one and seven at four."
+  },
+  "trap": {
+    "summary": "Multiplying the x-values, 1 × 4 = 4, and choosing B, when the question asks for the y-coordinates.",
+    "notepad": [
+      "1 × 4 = 4 → B ✗",
+      "those are the x's",
+      "(−2)(7) = −14 ✓"
+    ],
+    "voice": "The trap is multiplying the x values and landing on four. That's B, but the question wants the heights, not the x's."
+  },
+  "check": "x = 1: 2 − 7 + 3 = −2 and 3 − 5 = −2; x = 4: 32 − 28 + 3 = 7 and 12 − 5 = 7; (−2)(7) = −14.",
+  "takeaway": "Solve for x, then answer what's asked: here, the y's."
+}
